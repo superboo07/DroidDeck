@@ -103,6 +103,23 @@ class AddedGamesStoreScanTest {
         assertTrue(listing.contains("\"store\":\"${Store.EPIC.id}\""))
     }
 
+    @Test fun anEaGamesSavedLaunchOptionsReachTheListingAndOtherStoresIgnoreThem() {
+        val ea = install(Store.EA, "Origin.OFR.1", "Burnout Paradise", "bin/Game.exe", launcher = true)
+        val gog = install(Store.GOG, "42", "Plain Gog", "Game.exe")
+        AddedGames.scan(app)
+        AddedGameEdits.setLaunchOptions(app, ea.path, "-dx11")
+        AddedGameEdits.setLaunchOptions(app, gog.path, "-ignored")
+        val games = AddedGames.scan(app)
+        assertEquals("-dx11", games.single { it.folder.absolutePath == ea.absolutePath }.launchOptions)
+        assertEquals("", games.single { it.folder.absolutePath == gog.absolutePath }.launchOptions)
+        assertTrue(AddedGames.writeListing(app, games).readText().contains("\"launch\":\"-dx11\""))
+    }
+
+    @Test fun anEaGameWithoutSavedLaunchOptionsHasNone() {
+        val ea = install(Store.EA, "Origin.OFR.2", "Other EA", "bin/Game.exe", launcher = true)
+        assertEquals("", AddedGames.scan(app).single { it.folder.absolutePath == ea.absolutePath }.launchOptions)
+    }
+
     // GOG runs a task from its declared working directory; the install root when it declares none.
     @Test fun aTaskWorkingDirectoryBecomesTheShortcutsStartIn() {
         val folder = install(Store.GOG, "1207658924", "Witcher Game", "System/witcher.exe", workdir = "System")
@@ -136,5 +153,31 @@ class AddedGamesStoreScanTest {
         AddedExes.put(app, AddedExes.Entry(folder.path, File(folder, "System/witcher.exe").path, picked = true))
         val game = AddedGames.scan(app).single { it.folder.absolutePath == folder.absolutePath }
         assertEquals("/root/Games/Stores/GOG/Witcher Game", game.guestDir)
+    }
+
+    @Test fun aStoreGameThatIsUpdatingIsNotListedThroughItsSavedExe() {
+        val folder = install(Store.GOG, "upd", "Updating GOG", "Binaries/Game.exe", launcher = true)
+        val own = File(folder, "Binaries/Game.exe")
+        assertTrue(AddedGames.addExe(app, own) is AddedGames.AddResult.Existing)
+        assertTrue(AddedGames.scan(app).any { it.folder.absolutePath == folder.absolutePath })
+        StoreGameSidecar.read(folder)!!.copy(state = StoreGameSidecar.STATE_UPDATING).write(folder)
+        assertTrue(AddedGames.scan(app).none { it.folder.absolutePath == folder.absolutePath })
+    }
+
+    @Test fun reselectingTheMappedExeReplacesAnUnmappedAliasOfIt() {
+        val folder = install(Store.EPIC, "alias", "Alias Epic", "Binaries/Game.exe", launcher = true)
+        val own = File(folder, "Binaries/Game.exe")
+        val alias = File(java.nio.file.Files.createTempDirectory("alias").toFile(), "bin")
+        try {
+            java.nio.file.Files.createSymbolicLink(alias.toPath(), File(folder, "Binaries").toPath())
+        } catch (e: Exception) {
+            org.junit.Assume.assumeNoException(e)
+        }
+        val aliased = File(alias, "Game.exe")
+        assertNull(AddedGames.guestPath(app, aliased))
+        SessionPrefs.setAddedGameExe(app, folder.path, aliased.path)
+        assertTrue(AddedGames.addExe(app, own) is AddedGames.AddResult.Existing)
+        assertEquals(own.path, SessionPrefs.addedGameExe(app, folder.path))
+        assertEquals(own.path, AddedExes.list(app).single { it.folder == folder.path }.exe)
     }
 }
