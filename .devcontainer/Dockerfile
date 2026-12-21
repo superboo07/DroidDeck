@@ -36,6 +36,10 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
 		patch \
 		gawk \
 		jq \
+		rpm2cpio \
+		cpio \
+		gcc-mingw-w64-i686 \
+		gcc-mingw-w64-x86-64 \
 	&& apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Java 17 (README, CI setup-java 17). Debian trixie ships no OpenJDK 17.
