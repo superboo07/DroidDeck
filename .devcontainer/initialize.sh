@@ -29,6 +29,11 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# The plugin-data volume is mounted inside the read-only plugins bind, where
+# runc cannot create its mountpoint, and Claude Code on the host can remove the
+# empty directory.
+mkdir -p "$HOME/.claude/skills" "$HOME/.claude/plugins/data"
+
 if ! command -v podman >/dev/null 2>&1; then
     echo "error: this dev container is run by rootless Podman, and podman is not on PATH." >&2
     exit 1
