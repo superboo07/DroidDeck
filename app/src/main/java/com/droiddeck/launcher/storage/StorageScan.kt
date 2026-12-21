@@ -28,6 +28,7 @@ class GameUsage(
     val sized: Boolean get() = game >= 0
     val data: Long get() = prefix + shaders + workshop.coerceAtLeast(0)
     val total: Long get() = game.coerceAtLeast(0) + data
+    val packed: Boolean = gameDir != null && GamePack.packed(gameDir)
 
     fun withSizes(game: Long, workshop: Long) = GameUsage(
         appId, name, art, library, internal, lastPlayed, game, prefix, shaders, workshop, shaderDirs, x64, prefixDir, gameDir, workshopDir, sizeKey,
@@ -35,7 +36,7 @@ class GameUsage(
 }
 
 enum class ToolState { IN_USE, REQUIRED, UNUSED }
-enum class ToolReason { DEFAULT_PROTON, PROTON, VALVE_PROTON_IDLE, FEX_RUNTIME, ARM_RUNTIME, REDISTRIBUTABLES, FEX, ANTICHEAT_RUNTIME, STEAM_TOOL, OLD_RUNTIME, X86_PROTON, CUSTOM, CUSTOM_UNKNOWN, X64_CLIENT }
+enum class ToolReason { DEFAULT_PROTON, PROTON, VALVE_PROTON_IDLE, FEX_RUNTIME, ARM_RUNTIME, REDISTRIBUTABLES, FEX, ANTICHEAT_RUNTIME, STEAM_TOOL, OLD_RUNTIME, X86_PROTON, CUSTOM, CUSTOM_UNKNOWN, X64_CLIENT, STEAMVR }
 
 class ToolUsage(
     val key: String, val name: String, val bytes: Long, val state: ToolState, val reason: ToolReason,
@@ -99,6 +100,12 @@ class StorageReport(
 }
 
 object StorageScan {
+    /** Where droiddeck-steamvr installs SteamVR; its launch downloads it again when missing. */
+    const val STEAMVR_DIR = "opt/steamvr"
+    /** Bytes a file takes on disk. Tests swap it: Robolectric reports no blocks. */
+    @androidx.annotation.VisibleForTesting
+    internal var diskBytes: (android.system.StructStat) -> Long = { it.st_blocks * 512 }
+
     private class Walker(
         private val list: (File) -> Array<String>? = { it.list() },
         private val vanished: (File) -> Boolean = ::vanished,
@@ -120,7 +127,7 @@ object StorageScan {
             if (st.st_nlink > 1 && !OsConstants.S_ISDIR(st.st_mode)) {
                 if (!seen.add(st.st_ino xor (st.st_dev shl 40))) return 0
             }
-            var total = st.st_blocks * 512
+            var total = diskBytes(st)
             if (OsConstants.S_ISDIR(st.st_mode)) {
                 val names = list(file)
                 if (names == null && !vanished(file)) failed = true
@@ -298,7 +305,9 @@ object StorageScan {
                 if (!m.installed) continue
                 val gameDir = dir?.let { File(lib.root, "steamapps/common/$it") }?.takeIf { it.isDirectory }
                 val workshopDir = File(lib.root, "steamapps/workshop/content/${m.appId}").takeIf { it.isDirectory }
-                val sizeKey = if (lib.slow) sizeKey(m) else null
+                // Compressing changes the folder but not the manifest.
+                val packed = gameDir != null && GamePack.packed(gameDir)
+                val sizeKey = if (lib.slow) sizeKey(m) + (if (packed) "|packed" else "") else null
                 val measured = sizeKey?.let { known[it] }
                 val gameBytes = if (sizeKey == null) gameDir?.let { walker.measure(it) } ?: 0 else measured?.get(0) ?: -1
                 val workshop = if (sizeKey == null) workshopDir?.let { walker.measure(it) } ?: 0 else measured?.get(1) ?: -1
@@ -342,6 +351,11 @@ object StorageScan {
                 if (!mappingsRead) ToolReason.CUSTOM_UNKNOWN else ToolReason.CUSTOM, count, isDefault, emptyList(), listOf(dir),
             )
         }
+        val steamVr = File(rootfs, STEAMVR_DIR)
+        val steamVrBytes = if (steamVr.isDirectory) walker.measure(steamVr) else 0
+        if (steamVr.isDirectory) tools["steamvr"] = ToolUsage(
+            "steamvr", "SteamVR", steamVrBytes, ToolState.UNUSED, ToolReason.STEAMVR, 0, false, emptyList(), listOf(steamVr),
+        )
 
         phase("compat tools")
         val leftovers = ArrayList<Leftover>()
@@ -487,7 +501,7 @@ object StorageScan {
         val checkouts = SystemCaches.checkouts(rootfs).map { CheckoutUsage(it, walker.measure(it)) }.sortedByDescending { it.bytes }
         val privateBytes = privateRoots.sumOf { m(it) }
         val system = rootfsBytes - installs - inApps("compatdata") - inApps("shadercache") - workshop -
-            compatTools - stores - flatpak
+            compatTools - stores - flatpak - steamVrBytes
         val componentBytes = m(componentsDir)
         val droiddeck = m(files) + m(context.cacheDir) - rootfsBytes - privateBytes - componentBytes +
             (privateBytes - toolsPrivate - privatePrefixes - privateShaders)
@@ -499,7 +513,7 @@ object StorageScan {
             mapOf(
                 Bucket.GAMES to (installs - toolsInApps).coerceAtLeast(0),
                 Bucket.GAME_DATA to (prefixes + shaders + workshop),
-                Bucket.TOOLS to toolsInApps + toolsPrivate + compatTools,
+                Bucket.TOOLS to toolsInApps + toolsPrivate + compatTools + steamVrBytes,
                 Bucket.COMPONENTS to componentBytes,
                 Bucket.STORES to stores,
                 Bucket.DESKTOP to flatpak,
