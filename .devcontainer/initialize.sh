@@ -22,6 +22,9 @@
 #    config, so nobody types it in again. **Nothing else is read from the host's
 #    git config** (no signing key, no credential helper, no includes), and the
 #    file is a copy of two strings, not a mount.
+#
+# 3. The host's local CA anchors go into the image (below), so private-CA
+#    servers the host trusts are trusted in here too.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -56,5 +59,27 @@ case $claude_version in
         ;;
 esac
 build_args=(--build-arg "CLAUDE_CODE_VERSION=$claude_version")
+
+# **The host's own CA trust anchors -- public certificates, not credentials** --
+# go into the image, so a server signed by a private CA (a self-hosted git
+# forge, a registry) is trusted in here as it is on the host. Without them git
+# fails with "server verification failed: certificate signer not trusted".
+# Only the directories where an admin adds a CA are read (Debian/Ubuntu, Arch,
+# Fedora), never the distro's own bundle, and only PEM certificates; each is
+# copied as <name>.crt, the one extension update-ca-certificates takes. A named
+# build context, so nothing is written into the workspace; empty when the host
+# has no local CA, which changes nothing in the image.
+host_ca=$(mktemp -d)
+trap 'rm -rf "$host_ca"' EXIT
+for dir in /usr/local/share/ca-certificates /etc/ca-certificates/trust-source/anchors /etc/pki/ca-trust/source/anchors; do
+    [ -d "$dir" ] || continue
+    while IFS= read -r -d '' cert; do
+        grep -q -- '-----BEGIN CERTIFICATE-----' "$cert" 2>/dev/null || continue
+        name=$(basename -- "$cert")
+        name=$(printf '%s' "${name%.*}" | tr -c 'A-Za-z0-9._-' '_')
+        cp -- "$cert" "$host_ca/$name.crt"
+    done < <(find -L "$dir" -type f -print0 2>/dev/null)
+done
+build_args+=(--build-context "hostca=$host_ca")
 
 podman build "${build_args[@]}" -t localhost/droiddeck-devcontainer:latest .devcontainer

@@ -12,11 +12,17 @@ FROM docker.io/library/debian:trixie-slim
 
 # tools/build_local.sh: curl tar zstd shasum (perl) unzip python3 gh; the
 # helper builds also use make, patch and GNU awk (tools/proot/build.sh) and git.
+# python3-yaml, -pip and -venv for writing and packaging skills in here
+# (skill-creator imports yaml); with no way to add a package from inside, and
+# PEP 668 keeping pip out of the system environment, venv is the way in.
 RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
 	&& apt-get install -y --no-install-recommends \
 		build-essential \
 		pkg-config \
 		python3 \
+		python3-yaml \
+		python3-pip \
+		python3-venv \
 		perl \
 		git \
 		ca-certificates \
@@ -89,6 +95,41 @@ RUN set -e; \
 		command -v "$t" >/dev/null || { echo "$t missing (tools/build_local.sh)" >&2; exit 1; }; \
 	done
 
+# A display the container can drive and read, for computer use: a nested
+# wlroots compositor (sway), a screenshot tool for it (grim) and a keyboard for
+# it (wtype). Always in, whether or not the project is graphical: it is what
+# lets an agent in here see and click an application it starts, and a container
+# that cannot be driven has to be rebuilt before it can be.
+#
+# sway runs with its **Wayland backend**, as a client of the host compositor
+# through a bound Wayland socket, so its output is one
+# ordinary window on the user's desktop and the application under test is a
+# client of *it*. That nesting is what confines the agent to its own display:
+# screenshots are wlr-screencopy against this sway, and input is
+# zwlr_virtual_pointer_v1 / zwp_virtual_keyboard_v1 on its seat, so neither can
+# name a surface or a seat belonging to the host, and the host socket does one
+# job -- showing that window. This container binds no socket (nothing in
+# DroidDeck draws on the host), so `WLR_BACKENDS=headless` gives the same
+# display with nothing on screen.
+#
+# Xwayland because X11 clients (and anything under Wine or Proton) are clients
+# of that sway too; Xvfb and xdotool are the X11 fallback, for a host with no
+# Wayland socket to nest in at all.
+#
+# No seat and no capability: a nested sway needs neither seatd nor logind,
+# which its DRM backend would, and nothing here wants /dev/uinput. Keep it that
+# way -- a capability added to a rootless container lands in the **ambient**
+# set, which every exec inherits, and anything running a non-setuid bwrap
+# (pressure-vessel, Steam, Flatpak) then refuses to start at all.
+RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
+	&& apt-get install -y --no-install-recommends \
+		sway grim wtype \
+		xwayland xvfb xdotool \
+	&& apt-get clean && rm -rf /var/lib/apt/lists/* \
+	&& for b in sway swaymsg grim wtype Xwayland Xvfb xdotool; do \
+		command -v "$b" >/dev/null || { echo "computer use in this container needs $b" >&2; exit 1; }; \
+	done
+
 RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
 	&& apt-get install -y --no-install-recommends \
 		less procps bash-completion openssh-client ripgrep \
@@ -156,6 +197,13 @@ RUN install -d -m 0700 /root/.ssh /root/.android /root/.config/gh \
 # HTTP(S) push credentials go to the gitconfig volume; git's default
 # ~/.git-credentials would be lost on rebuild.
 RUN git config --system credential.helper 'store --file /root/.config/git/credentials'
+
+# The host's local CA trust anchors, collected by initialize.sh (which says
+# why) -- public certificates only, never a key. Late in the file so a new CA
+# rebuilds only what follows. Everything that reads the system bundle (git,
+# curl, podman pulls) then trusts the same private servers the host does.
+COPY --from=hostca . /usr/local/share/ca-certificates/host/
+RUN update-ca-certificates
 
 ENV ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk
 ENV PATH=/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:$PATH
