@@ -147,18 +147,20 @@ android {
         targetSdkVersion 34
         versionCode 22
         versionName "0.8.0085"
-        buildConfigField "String", "BUILD_LABEL", "\"${escapedBuildLabel}\""
-        buildConfigField "String", "SOURCE_COMMIT", "\"${sourceCommit}\""
-        buildConfigField "int", "PR_NUMBER", "${prNumber}"
-        buildConfigField "String", "PR_TITLE", "\"${escapeJava(prTitle)}\""
-        buildConfigField "String", "BUILD_BRANCH", "\"${escapeJava(buildBranch)}\""
+        // Values that change with every commit are not compile-time constants, so a commit does not
+        // recompile every Kotlin file that reads them.
+        buildConfigField "String", "BUILD_LABEL", "String.valueOf(\"${escapedBuildLabel}\")"
+        buildConfigField "String", "SOURCE_COMMIT", "String.valueOf(\"${sourceCommit}\")"
+        buildConfigField "int", "PR_NUMBER", "Integer.parseInt(\"${prNumber}\")"
+        buildConfigField "String", "PR_TITLE", "String.valueOf(\"${escapeJava(prTitle)}\")"
+        buildConfigField "String", "BUILD_BRANCH", "String.valueOf(\"${escapeJava(buildBranch)}\")"
         buildConfigField "boolean", "CI_BUILD", "${ciBuild}"
         buildConfigField "String", "NEXUS_OAUTH_CLIENT", "\"${escapeJava(nexusOAuthClient)}\""
         buildConfigField "String", "NEXUS_OAUTH_REDIRECT", "\"${escapeJava(nexusOAuthRedirect)}\""
         resValue 'bool', 'nexus_enabled', nexusOAuthClient.isEmpty() ? 'false' : 'true'
         buildConfigField "boolean", "VELA_NPU_BRIDGE", "${!velaNpuDir.isEmpty()}"
         buildConfigField "String", "RELEASE_SIGNER", "\"${releaseSigner}\""
-        buildConfigField "long", "COMMIT_TIME", "${commitTime}L * 1000L"
+        buildConfigField "long", "COMMIT_TIME", "Long.parseLong(\"${commitTime}\") * 1000L"
         buildConfigField "String", "UPDATE_CATALOG_BRANCH", "\"${(System.getenv("DROIDDECK_UPDATE_CATALOG_BRANCH") ?: "main").with { it ==~ /[A-Za-z0-9._-]+/ ? it : "main" }}\""
         buildConfigField "String", "VARIANT_SUFFIXES", "\"${variantSuffixes}\""
         buildConfigField "String", "SGDB_API_KEY", "\"${System.getenv("SGDB_API_KEY") ?: project.findProperty("sgdbApiKey") ?: ""}\""
@@ -167,8 +169,8 @@ android {
         buildConfigField "String", "DESKTOP_KDE_SHA256", "\"${desktopKde.DESKTOP_KDE_SHA256}\""
         buildConfigField "long", "DESKTOP_KDE_SIZE", "${desktopKde.DESKTOP_KDE_SIZE}L"
         addonPacks.each { name, pack ->
-            buildConfigField "String", "PACK_${name.toUpperCase()}_SHA256", "\"${pack.sha256}\""
-            buildConfigField "long", "PACK_${name.toUpperCase()}_SIZE", "${pack.size}L"
+            buildConfigField "String", "PACK_${name.toUpperCase()}_SHA256", "String.valueOf(\"${pack.sha256}\")"
+            buildConfigField "long", "PACK_${name.toUpperCase()}_SIZE", "Long.parseLong(\"${pack.size}\")"
         }
 
         ndk {
@@ -198,7 +200,7 @@ android {
             storePassword "android"
             keyAlias "testkey"
             keyPassword "android"
-            enableV1Signing = true
+            enableV1Signing = false
             enableV2Signing = true
             enableV3Signing = true
         }
@@ -223,6 +225,7 @@ android {
     if (velaNpuDir && qairtJniLibs) sourceSets.main.jniLibs.srcDir(rootProject.file(qairtJniLibs))
 
     androidResources {
+        noCompress 'zst', 'tzst'
         ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:<dir>droiddeck-xbox:<dir>droiddeck-comet:<dir>droiddeck-ubisoft:<dir>droiddeck-rockstar:<dir>droiddeck-dirt:<dir>droiddeck-epic:<dir>droiddeck-upscale:<dir>directaudio:<dir>hybris'
     }
 

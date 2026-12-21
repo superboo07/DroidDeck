@@ -94,6 +94,12 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+phase_started=${SECONDS}
+phase_done() {
+    echo "time: $1: $((SECONDS - phase_started))s (total ${SECONDS}s)"
+    phase_started=${SECONDS}
+}
+
 cache_dir=${DROIDDECK_BUILD_CACHE:-"${HOME}/.cache/droiddeck-build"}
 mkdir -p "${cache_dir}"
 inputs_hash() {
@@ -189,29 +195,36 @@ python3 "${repo_root}/tools/release/runtime_inputs.py" mali-sources "${staging_d
 if reuse_ci_components; then
     ci_components=1
     echo "components: every recipe identity matches main CI run ${ci_run}; reusing its prepared components (DROIDDECK_CI_COMPONENTS=0 builds them here)"
+    phase_done "CI components"
 else
     rm -rf -- "${linuxfs_dir}"
     mkdir -p "${linuxfs_dir}"
     bash "${repo_root}/tools/venus/build-layer.sh" headers "${repo_root}/build/layer-deps"
 
-    docker run --rm --platform "${docker_platform}" \
-        --user "$(id -u):$(id -g)" \
-        -v "${repo_root}:/src" -v "${git_common}:${git_common}" -w /src "${image_name}" bash -lc '
+    native_script='
             set -euo pipefail
             d=app/src/main/assets/linuxfs
             mkdir -p "$d"
             put() { mkdir -p "$(dirname "$2")" && cat "$1" > "$2"; }
+            built() {
+                case " ${DD_NATIVE_BUILD} " in *" $1 "*) ;; *) return 1 ;; esac
+                d=${DD_NATIVE_STAGE}/$1
+                mkdir -p "$d"
+            }
+            ( built fakeinput || exit 0
             aarch64-linux-gnu-g++ -shared -fPIC -O2 -Wall -Wno-attributes -Wno-nonnull-compare \
                 -pthread -std=c++17 -fno-exceptions -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL \
                 -o "$d/libfakeinput.so" app/src/main/cpp/fakeinput_steam.cpp -ldl
-            aarch64-linux-gnu-strip --strip-unneeded "$d/libfakeinput.so"
+            aarch64-linux-gnu-strip --strip-unneeded "$d/libfakeinput.so" )
+            ( built ddsession || exit 0
             aarch64-linux-gnu-gcc -shared -fPIC -O2 -Wall -pthread \
                 -o "$d/libddsession.so" tools/linuxfs/preload/*.c -ldl
-            aarch64-linux-gnu-strip --strip-unneeded "$d/libddsession.so"
+            aarch64-linux-gnu-strip --strip-unneeded "$d/libddsession.so" )
             aarch64-linux-gnu-gcc -shared -fPIC -O2 -Wall -pthread \
                 -o "$d/libddfastpath.so" tools/proot/fastpath/fastpath.c -ldl
             aarch64-linux-gnu-strip --strip-unneeded "$d/libddfastpath.so"
-            bash tools/nativeguest/build.sh "$d/libddnatv-hook.so"
+            ( built hook || exit 0
+            bash tools/nativeguest/build.sh "$d/libddnatv-hook.so" )
             aarch64-linux-gnu-gcc -shared -fPIC -O2 -Wall -nostdlib -ffreestanding -fno-stack-protector \
               -fno-tree-loop-distribute-patterns -Wl,-z,defs -o "$d/libddaudit.so" tools/proot/fastpath/audit.c
             aarch64-linux-gnu-strip --strip-unneeded "$d/libddaudit.so"
@@ -224,13 +237,21 @@ else
             aarch64-linux-gnu-strip --strip-unneeded "$d/usr/local/lib/droiddeck-xclipse/libVkLayer_droiddeck_xclipse.so"
             install -m644 tools/linuxfs/xclipse-layer/VkLayer_droiddeck_xclipse.json "$d/usr/local/lib/droiddeck-xclipse/"
             mkdir -p "$d/usr/local/bin"
-            external/MaliBridge/scripts/build-client-linux.sh "$d" aarch64-linux-gnu-gcc
+            ( built vkbridge || exit 0
+            external/MaliBridge/scripts/build-client-linux.sh "$d" aarch64-linux-gnu-gcc )
             aarch64-linux-gnu-gcc -O2 -Wall -o "$d/usr/local/bin/droiddeck-glprobe" tools/venus/glprobe.c -ldl
             aarch64-linux-gnu-strip --strip-unneeded "$d/usr/local/bin/droiddeck-glprobe"
-            bash tools/linuxfs/lse-emu/build.sh "$d"
-            bash tools/snapshot/build.sh "$d"
-            bash tools/fossilize/build.sh "$d"
-            bash tools/venus/build-layer.sh build build/layer-deps "$d"
+            ( built lse || exit 0
+            bash tools/linuxfs/lse-emu/build.sh "$d" )
+            ( built snapshot || exit 0
+            bash tools/snapshot/build.sh "$d" )
+            ( built fossilize || exit 0
+            bash tools/fossilize/build.sh "$d" )
+            ( built venus || exit 0
+            bash tools/venus/build-layer.sh build build/layer-deps "$d" )
+            for piece in ${DD_NATIVE_BUILD}; do
+                cp -R "${DD_NATIVE_STAGE}/${piece}/." "$d/"
+            done
             aarch64-linux-gnu-gcc -O2 -Wall -Wextra -o "$d/usr/local/bin/droiddeck-clipboard" tools/linuxfs/clipboard/clipboard.c -ldl
             aarch64-linux-gnu-strip --strip-unneeded "$d/usr/local/bin/droiddeck-clipboard"
             aarch64-linux-gnu-gcc -O2 -Wall -Wextra -o "$d/usr/local/bin/droiddeck-log-writer" tools/linuxfs/log-writer/log_writer.c
@@ -254,6 +275,36 @@ else
             bash tools/tegra/prepare-virgl.sh app/src/main/jniLibs/arm64-v8a "$d/usr/local/share/licenses/droiddeck-tegra"
             READELF=aarch64-linux-gnu-readelf bash tools/linuxfs/check-preloads.sh "$d"
         '
+    native_inputs() {
+        case $1 in
+            fakeinput) echo app/src/main/cpp/fakeinput_steam.cpp ;;
+            ddsession) echo tools/linuxfs/preload tools/quest app/src/main/cpp/venc ;;
+            hook) echo tools/nativeguest tools/linuxfs/preload/guest_dns.h ;;
+            vkbridge) echo external/MaliBridge ;;
+            lse) echo tools/linuxfs/lse-emu ;;
+            snapshot) echo tools/snapshot tools/linuxfs/preload/pidmap.h app/src/main/cpp/waylandcomp/protocols ;;
+            fossilize) echo tools/fossilize ;;
+            venus) echo tools/venus/layer tools/venus/build-layer.sh build/layer-deps/.headers-version ;;
+        esac
+    }
+    native_script_sha=$(printf '%s' "${native_script}" | shasum -a 256 | cut -d' ' -f1)
+    native_stage="${staging_dir}/native"
+    native_build=
+    for piece in fakeinput ddsession hook vkbridge lse snapshot fossilize venus; do
+        printf -v "native_key_${piece}" '%s' "$(inputs_hash "${image_id} ${native_script_sha} ${piece}" $(native_inputs "${piece}"))"
+        key_var="native_key_${piece}"
+        restore_step "native-${piece}" "${!key_var}" "${linuxfs_dir}" || native_build+=" ${piece}"
+    done
+    mkdir -p "${native_stage}"
+    docker run --rm --platform "${docker_platform}" \
+        --user "$(id -u):$(id -g)" -e DD_NATIVE_BUILD="${native_build}" -e DD_NATIVE_STAGE="${native_stage}" \
+        -v "${repo_root}:/src" -v "${git_common}:${git_common}" -v "${native_stage}:${native_stage}" -w /src "${image_name}" \
+        bash -lc "${native_script}"
+    for piece in ${native_build}; do
+        key_var="native_key_${piece}"
+        save_step "native-${piece}" "${!key_var}" "${native_stage}/${piece}"
+    done
+    phase_done "arm64 runtime pieces (built:${native_build:- none})"
 
     . "${repo_root}/tools/linuxfs/debian-image.env"
     x86_key=$(inputs_hash "$DEBIAN_IMAGE" tools/linuxfs/build-x86-preloads.sh tools/linuxfs/preload tools/linuxfs/fex \
@@ -281,6 +332,7 @@ else
         cp -R "${linuxfs_dir}/x86_64" "${linuxfs_dir}/i386" "${x86_stage}/"
         save_step x86-preloads "${x86_key}" "${x86_stage}"
     fi
+    phase_done "x86 preloads"
 
     vr_out="${linuxfs_dir}/usr/local/lib/droiddeck-vr"
     vr_key=$(inputs_hash "${image_id} ${ndk_version} ${VK_INCLUDE:-}" tools/vr xr-core/src/main/cpp app/src/main/cpp/waylandcomp/generated/xdg-shell-protocol.c)
@@ -295,6 +347,7 @@ else
         DROIDDECK_BUILD_IMAGE="${image_name}" "${repo_root}/tools/gpuload/build.sh" "${gpuload_out}"
         save_step gpuload "${gpuload_key}" "${gpuload_out}"
     fi
+    phase_done "vr and gpuload layers"
 
     cached() {
         local sha=$1 name=$2 out part
@@ -394,6 +447,7 @@ else
         -o app/src/main/assets/linuxfs/usr/local/lib/mangoapp/libtracefs.so.1 tools/mangoapp/libtracefs-shim.c
     mkdir -p "${linuxfs_dir}/usr/local/bin"
     install -m644 "${repo_root}/tools/mangoapp/mangoapp" "${linuxfs_dir}/usr/local/bin/mangoapp"
+    phase_done "downloaded runtime packages"
 
     pw_pkgs="${staging_dir}/pw-pkgs"
     mkdir -p "${pw_pkgs}"
@@ -424,6 +478,7 @@ else
     sink_output="${staging_dir}/sink-out"
     "${repo_root}/tools/directaudio/fetch.sh" "${repo_root}" "${sink_output}"
     "${repo_root}/tools/aaudio-sink/build.sh" "${pa_source}" "${sink_output}"
+    phase_done "pipewire and audio sinks"
     proot_sources=$(cd "${repo_root}/tools/proot" && find . -type f ! -name '*.pyc' | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -d' ' -f1)
     proot_inputs=$(printf '%s\n' "${proot_sources}" "${ndk_version}" | shasum -a 256 | cut -d' ' -f1)
     if [[ -f "${proot_out}/libproot.so" && -f "${proot_out}/libproot-loader.so" \
@@ -440,6 +495,7 @@ else
         echo "${proot_inputs}" > "${proot_out}/.proot-inputs"
         (cd "${proot_out}" && shasum -a 256 libproot.so libproot-loader.so > .proot-outputs)
     fi
+    phase_done "proot"
 fi
 
 sync_assets="${repo_root}/app/src/main/assets/droiddeck-esync"
@@ -507,6 +563,7 @@ else
     install -m755 "${syncthing_stage}/libsyncthingnative.so" "${proot_out}/"
     echo "${syncthing_inputs}" > "${proot_out}/.syncthing-inputs"
 fi
+phase_done "venus bundle and syncthing"
 
 if [[ "${ci_components}" != 1 ]]; then
     bundle_dir="${staging_dir}/pulseaudio-bundle"
@@ -601,12 +658,21 @@ if [[ "${DROIDDECK_SKIP_RUST:-0}" != 1 ]]; then
         save_step epic "${epic_key}" "${epic_out}"
     fi
 fi
+phase_done "rust setup, quest driver, xbox, comet, lsfg-npu and launchers"
 python3 tools/powervr/fetch.py
 bash tools/packs/build.sh app/build/packs
 mkdir -p "${cache_dir}/ime"
 python3 "${repo_root}/tools/ime/prepare.py" --packages "${cache_dir}/ime" --download --output "${linuxfs_dir}"
 python3 tools/release/runtime_inputs.py record "${staging_dir}/mali-sources.json"
-./gradlew "${gradle_task}" --console=plain -PndkVersion="${ndk_version}" ${gradle_rust_arg}
+phase_done "powervr, packs and IME"
+gradle_lint_args=()
+if [[ "${DROIDDECK_LINT:-0}" != 1 && "${build_variant}" == release ]]; then
+    echo "lint: skipped; tools/pre_pr.sh runs it (DROIDDECK_LINT=1 runs it here)"
+    gradle_lint_args=(-x lintVitalRelease -x lintVitalAnalyzeRelease -x generateReleaseLintVitalReportModel -x lintVitalReportRelease)
+fi
+./gradlew "${gradle_task}" --console=plain -PndkVersion="${ndk_version}" ${gradle_rust_arg} \
+    ${gradle_lint_args[@]+"${gradle_lint_args[@]}"}
+phase_done "gradle ${gradle_task}"
 python3 tools/release/check_session_assets.py "app/build/outputs/apk/${build_variant}/app-${build_variant}.apk"
 python3 tools/release/runtime_inputs.py apk "app/build/outputs/apk/${build_variant}/app-${build_variant}.apk"
 
@@ -686,6 +752,7 @@ if [[ -n "${signing_env}" ]]; then
     mv "${apk}.release" "${apk}"
 fi
 
+phase_done "APK checks and signing"
 printf 'APK: %s\n' "${apk}"
 printf 'SHA-256: '
 shasum -a 256 "${apk}" | awk '{print $1}'

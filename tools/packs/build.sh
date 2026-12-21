@@ -67,7 +67,18 @@ with tarfile.open(dest, "w", format=tarfile.USTAR_FORMAT) as tar:
         with open(path, "rb") as f:
             tar.addfile(info, f)
 EOF
-    "$zstd" -q -19 -f "$work/$name.tar" -o "$out/$name.tar.zst"
+    if [ -n "${CI:-}" ]; then
+        "$zstd" -q -19 -f "$work/$name.tar" -o "$out/$name.tar.zst"
+    else
+        local kept
+        kept="${DROIDDECK_PACK_CACHE:-"$HOME/.cache/droiddeck-pack-inputs"}/compressed/$(sha256 "$work/$name.tar").tar.zst"
+        if [ ! -f "$kept" ]; then
+            mkdir -p "$(dirname "$kept")"
+            "$zstd" -q -19 -T0 -f "$work/$name.tar" -o "$kept.part.$$"
+            mv -f "$kept.part.$$" "$kept"
+        fi
+        cp -f "$kept" "$out/$name.tar.zst"
+    fi
     echo "$name $(sha256 "$out/$name.tar.zst") $(wc -c < "$out/$name.tar.zst" | tr -d ' ')"
 }
 
