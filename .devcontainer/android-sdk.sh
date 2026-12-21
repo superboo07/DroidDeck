@@ -21,9 +21,10 @@ if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
     mv "$work/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
 fi
 
-ndk=$(sed -n 's/^ndkVersion=//p' gradle.properties)
+ndk=$(sed -n 's/^CI_ANDROID_NDK_VERSION=//p' tools/ci/toolchains.env)
 cmake=$(sed -n "s/^ *version '\([0-9.]*\)'.*/\1/p" app/build.gradle | head -1)
 compile_sdk=$(sed -n 's/^ *compileSdk \([0-9]*\).*/\1/p' app/build.gradle | head -1)
+: "${ndk:?not found in tools/ci/toolchains.env}" "${cmake:?not found in app/build.gradle}" "${compile_sdk:?not found in app/build.gradle}"
 # AGP 8.8's default build-tools.
 build_tools=35.0.0
 
