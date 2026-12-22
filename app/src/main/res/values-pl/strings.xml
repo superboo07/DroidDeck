@@ -3530,7 +3530,6 @@
     <string name="storage_default_title">Domyślna pamięć</string>
     <string name="storage_default_hint">Nowe instalacje ze sklepów trafiają do wybranego miejsca. Istniejące gry zostają, gdzie są. Biblioteki Steam mają własne ustawienie.</string>
     <string name="storage_shared_mount">Pamięć telefonu w Linuksie</string>
-    <string name="storage_shared_mount_hint">Montuje pamięć wewnętrzną telefonu w /root/Storage. Po wyłączeniu montowane są tylko dodane z niej foldery gier. Nie dotyczy kart SD. Działa od następnej sesji.</string>
     <string name="storage_proton_card">Zachowaj Proton na karcie SD</string>
     <string name="storage_proton_card_hint">Przenosi pliki Windows DroidDeck-Proton na kartę, około 1,7 GB na wersję. Gry uruchamiają się kilka sekund wolniej i wymagają włożonej karty.</string>
     <string name="storage_proton_card_moving">Przenoszenie Protonu… %1$d%%</string>
@@ -5305,4 +5304,23 @@
         <item quantity="few">Ta instalacja może usunąć %d zapisane stany. Aby zachować postęp, anuluj, wczytaj każdy stan i zapisz w grze. Zwykłe zapisy w grze nie są zagrożone.</item>
         <item quantity="many">Ta instalacja może usunąć %d zapisanych stanów. Aby zachować postęp, anuluj, wczytaj każdy stan i zapisz w grze. Zwykłe zapisy w grze nie są zagrożone.</item>
     </plurals>
+    <string name="storage_access_title">Co widzi Linux</string>
+    <string name="storage_access_none">Nic</string>
+    <string name="storage_access_folders">Wybrane</string>
+    <string name="storage_access_all">Wszystko</string>
+    <string name="storage_access_none_hint">Programy Linuksa nie mogą otworzyć niczego w pamięci telefonu.</string>
+    <string name="storage_access_folders_hint">W Linuksie widać tylko te foldery, pod tymi samymi ścieżkami co w Androidzie.</string>
+    <string name="storage_access_all_hint">Linux widzi całą pamięć telefonu w /sdcard i /root/Storage.</string>
+    <string name="storage_access_not_enforced">Niewymuszane</string>
+    <string name="storage_access_not_enforced_hint">Dostęp do wszystkich plików jest nadal włączony, więc program omijający DroidDeck wciąż może dotrzeć do wszystkiego.</string>
+    <string name="storage_access_turn_off">Wyłącz w Androidzie</string>
+    <string name="storage_access_needs_all">Wymaga dostępu do wszystkich plików</string>
+    <string name="storage_access_needs_all_hint">Android nie dał DroidDeck dostępu do wszystkich plików.</string>
+    <string name="storage_access_allow">Zezwól w Androidzie</string>
+    <string name="storage_access_android">Dostęp Androida do wszystkich plików</string>
+    <string name="storage_access_android_on">Włączony</string>
+    <string name="storage_access_android_off">Wyłączony</string>
+    <string name="storage_access_footer">Nie dotyczy biblioteki gier na karcie SD. Zmiany działają od następnej sesji.</string>
+    <string name="storage_folder_unsupported">Tego folderu nie można udostępnić Linuksowi. Wybierz folder w pamięci telefonu lub na karcie SD.</string>
+    <string name="storage_phone_folder_add">Dodaj folder</string>
 </resources>

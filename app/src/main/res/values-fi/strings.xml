@@ -3468,7 +3468,6 @@
     <string name="storage_default_title">Oletustallennustila</string>
     <string name="storage_default_hint">Uudet kauppa-asennukset menevät valittuun sijaintiin. Nykyiset pelit pysyvät paikoillaan. Steam-kirjastoilla on oma asetuksensa.</string>
     <string name="storage_shared_mount">Puhelimen tallennustila Linuxissa</string>
-    <string name="storage_shared_mount_hint">Liittää puhelimen sisäisen tallennustilan polkuun /root/Storage. Kun pois päältä, liitetään vain sieltä lisäämäsi pelikansiot. SD-kortit eivät muutu. Tulee voimaan seuraavassa istunnossa.</string>
     <string name="storage_proton_card">Pidä Proton SD-kortilla</string>
     <string name="storage_proton_card_hint">Siirtää DroidDeck-Protonin Windows-tiedostot kortille, noin 1,7 Gt per versio. Pelit käynnistyvät muutaman sekunnin hitaammin ja vaativat kortin paikallaan.</string>
     <string name="storage_proton_card_moving">Siirretään Protonia… %1$d%%</string>
@@ -5219,4 +5218,23 @@
         <item quantity="one">Tämä asennus voi hylätä %d tallennetun tilan. Säilyttääksesi edistymisesi, peruuta, lataa tila ja tallenna pelissä. Tavalliset pelin tallennukset eivät muutu.</item>
         <item quantity="other">Tämä asennus voi hylätä %d tallennettua tilaa. Säilyttääksesi edistymisesi, peruuta, lataa jokainen tila ja tallenna pelissä. Tavalliset pelin tallennukset eivät muutu.</item>
     </plurals>
+    <string name="storage_access_title">Mitä Linux näkee</string>
+    <string name="storage_access_none">Ei mitään</string>
+    <string name="storage_access_folders">Valitut</string>
+    <string name="storage_access_all">Kaikki</string>
+    <string name="storage_access_none_hint">Linux-ohjelmat eivät voi avata mitään puhelimen tallennustilasta.</string>
+    <string name="storage_access_folders_hint">Vain nämä kansiot näkyvät Linuxissa, samoissa poluissa kuin Androidissa.</string>
+    <string name="storage_access_all_hint">Linux näkee koko puhelimen tallennustilan poluissa /sdcard ja /root/Storage.</string>
+    <string name="storage_access_not_enforced">Ei pakotettu</string>
+    <string name="storage_access_not_enforced_hint">Kaikkien tiedostojen käyttöoikeus on yhä päällä, joten DroidDeckin ohittava ohjelma pääsee edelleen kaikkeen.</string>
+    <string name="storage_access_turn_off">Poista käytöstä Androidissa</string>
+    <string name="storage_access_needs_all">Vaatii kaikkien tiedostojen käyttöoikeuden</string>
+    <string name="storage_access_needs_all_hint">Android ei ole antanut DroidDeckille kaikkien tiedostojen käyttöoikeutta.</string>
+    <string name="storage_access_allow">Salli Androidissa</string>
+    <string name="storage_access_android">Androidin kaikkien tiedostojen käyttöoikeus</string>
+    <string name="storage_access_android_on">Päällä</string>
+    <string name="storage_access_android_off">Pois</string>
+    <string name="storage_access_footer">Ei vaikuta SD-kortin pelikirjastoon. Muutokset tulevat voimaan seuraavassa istunnossa.</string>
+    <string name="storage_folder_unsupported">Kansiota ei voi jakaa Linuxille. Valitse kansio puhelimen tallennustilasta tai SD-kortilta.</string>
+    <string name="storage_phone_folder_add">Lisää kansio</string>
 </resources>

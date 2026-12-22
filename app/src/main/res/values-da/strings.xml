@@ -3468,7 +3468,6 @@
     <string name="storage_default_title">Standardlager</string>
     <string name="storage_default_hint">Nye butiksinstallationer går til den valgte placering. Eksisterende spil bliver, hvor de er. Steam-biblioteker har deres egen indstilling.</string>
     <string name="storage_shared_mount">Telefonens lager i Linux</string>
-    <string name="storage_shared_mount_hint">Monterer telefonens interne lager på /root/Storage. Når det er slået fra, monteres kun de spilmapper, du har tilføjet derfra. SD-kort påvirkes ikke. Træder i kraft ved næste session.</string>
     <string name="storage_proton_card">Behold Proton på SD-kortet</string>
     <string name="storage_proton_card_hint">Flytter DroidDeck-Protons Windows-filer til kortet, ca. 1,7 GB pr. version. Spil starter nogle sekunder langsommere og kræver, at kortet er isat.</string>
     <string name="storage_proton_card_moving">Flytter Proton… %1$d%%</string>
@@ -5219,4 +5218,23 @@
         <item quantity="one">Denne installation kan slette %d gemt tilstand. For at beholde din fremgang skal du annullere, indlæse tilstanden og gemme i spillet. Normale gemninger i spillet påvirkes ikke.</item>
         <item quantity="other">Denne installation kan slette %d gemte tilstande. For at beholde din fremgang skal du annullere, indlæse hver tilstand og gemme i spillet. Normale gemninger i spillet påvirkes ikke.</item>
     </plurals>
+    <string name="storage_access_title">Hvad Linux kan se</string>
+    <string name="storage_access_none">Intet</string>
+    <string name="storage_access_folders">Valgte</string>
+    <string name="storage_access_all">Alt</string>
+    <string name="storage_access_none_hint">Linux-programmer kan ikke åbne noget på telefonens lager.</string>
+    <string name="storage_access_folders_hint">Kun disse mapper vises i Linux, på de samme stier som i Android.</string>
+    <string name="storage_access_all_hint">Linux ser hele telefonens lager i /sdcard og /root/Storage.</string>
+    <string name="storage_access_not_enforced">Ikke håndhævet</string>
+    <string name="storage_access_not_enforced_hint">Adgang til alle filer er stadig slået til, så et program, der går uden om DroidDeck, kan stadig nå alt.</string>
+    <string name="storage_access_turn_off">Slå fra i Android</string>
+    <string name="storage_access_needs_all">Kræver adgang til alle filer</string>
+    <string name="storage_access_needs_all_hint">Android har ikke givet DroidDeck adgang til alle filer.</string>
+    <string name="storage_access_allow">Tillad i Android</string>
+    <string name="storage_access_android">Androids adgang til alle filer</string>
+    <string name="storage_access_android_on">Til</string>
+    <string name="storage_access_android_off">Fra</string>
+    <string name="storage_access_footer">Gælder ikke spilbiblioteket på SD-kortet. Ændringer gælder fra næste session.</string>
+    <string name="storage_folder_unsupported">Den mappe kan ikke deles med Linux. Vælg en mappe på telefonens lager eller SD-kortet.</string>
+    <string name="storage_phone_folder_add">Tilføj mappe</string>
 </resources>

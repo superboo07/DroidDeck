@@ -3435,7 +3435,6 @@
     <string name="storage_default_title">預設儲存空間</string>
     <string name="storage_default_hint">從商店新安裝的遊戲會安裝到所選位置。現有遊戲維持原位。Steam 收藏庫保有自己的設定。</string>
     <string name="storage_shared_mount">在 Linux 中使用手機儲存空間</string>
-    <string name="storage_shared_mount_hint">將手機內部儲存空間掛載到 /root/Storage。關閉後，只會掛載你從中加入的遊戲資料夾。不影響 SD 卡。下次工作階段生效。</string>
     <string name="storage_proton_card">將 Proton 保留在 SD 卡上</string>
     <string name="storage_proton_card_hint">將 DroidDeck-Proton 的 Windows 檔案移到卡上，每個版本約 1.7 GB。遊戲啟動會慢幾秒，且需要插入 SD 卡。</string>
     <string name="storage_proton_card_moving">正在移動 Proton… %1$d%%</string>
@@ -5186,4 +5185,23 @@
     <plurals name="upd_save_states_warning">
         <item quantity="other">是次安裝可能會遺失 %d 個即時存檔。若要保留進度，請取消，讀取每個存檔並在遊戲內儲存。遊戲內的常規存檔不受影響。</item>
     </plurals>
+    <string name="storage_access_title">Linux 可以看到的內容</string>
+    <string name="storage_access_none">無</string>
+    <string name="storage_access_folders">所選</string>
+    <string name="storage_access_all">全部</string>
+    <string name="storage_access_none_hint">Linux 程式無法開啟手機儲存空間中的任何內容。</string>
+    <string name="storage_access_folders_hint">只有這些資料夾會顯示在 Linux 中，路徑與 Android 相同。</string>
+    <string name="storage_access_all_hint">Linux 可在 /sdcard 和 /root/Storage 看到手機的所有儲存空間。</string>
+    <string name="storage_access_not_enforced">未強制執行</string>
+    <string name="storage_access_not_enforced_hint">「所有檔案存取權」仍為開啟狀態，因此繞過 DroidDeck 的程式仍可存取所有內容。</string>
+    <string name="storage_access_turn_off">在 Android 中關閉</string>
+    <string name="storage_access_needs_all">需要所有檔案存取權</string>
+    <string name="storage_access_needs_all_hint">Android 尚未授予 DroidDeck 所有檔案存取權。</string>
+    <string name="storage_access_allow">在 Android 中允許</string>
+    <string name="storage_access_android">Android 的所有檔案存取權</string>
+    <string name="storage_access_android_on">已開啟</string>
+    <string name="storage_access_android_off">已關閉</string>
+    <string name="storage_access_footer">不影響 SD 卡遊戲庫。變更會在下次工作階段生效。</string>
+    <string name="storage_folder_unsupported">該資料夾無法與 Linux 共用。請選擇手機儲存空間或 SD 卡中的資料夾。</string>
+    <string name="storage_phone_folder_add">新增資料夾</string>
 </resources>

@@ -3530,7 +3530,6 @@
     <string name="storage_default_title">Výchozí úložiště</string>
     <string name="storage_default_hint">Nové instalace z obchodů půjdou do vybraného umístění. Stávající hry zůstanou, kde jsou. Knihovny Steamu mají vlastní nastavení.</string>
     <string name="storage_shared_mount">Úložiště telefonu v Linuxu</string>
-    <string name="storage_shared_mount_hint">Připojí vnitřní úložiště telefonu do /root/Storage. Když je vypnuto, připojí se jen složky her, které jste z něj přidali. Karet SD se to netýká. Projeví se v příští relaci.</string>
     <string name="storage_proton_card">Ponechat Proton na kartě SD</string>
     <string name="storage_proton_card_hint">Přesune soubory Protonu pro Windows z DroidDeck-Proton na kartu, asi 1,7 GB na verzi. Hry se spustí o několik sekund pomaleji a vyžadují vloženou kartu.</string>
     <string name="storage_proton_card_moving">Přesouvání Protonu… %1$d%%</string>
@@ -5305,4 +5304,23 @@
         <item quantity="few">Tato instalace může zahodit %d uložené stavy. Chcete-li si postup uchovat, zrušte ji, načtěte každý stav a uložte hru. Běžné uložené pozice nejsou ovlivněny.</item>
         <item quantity="many">Tato instalace může zahodit %d uložených stavů. Chcete-li si postup uchovat, zrušte ji, načtěte každý stav a uložte hru. Běžné uložené pozice nejsou ovlivněny.</item>
     </plurals>
+    <string name="storage_access_title">Co Linux vidí</string>
+    <string name="storage_access_none">Nic</string>
+    <string name="storage_access_folders">Vybrané</string>
+    <string name="storage_access_all">Vše</string>
+    <string name="storage_access_none_hint">Programy v Linuxu nemohou v úložišti telefonu nic otevřít.</string>
+    <string name="storage_access_folders_hint">V Linuxu se zobrazí jen tyto složky, na stejných cestách jako v Androidu.</string>
+    <string name="storage_access_all_hint">Linux vidí celé úložiště telefonu v /sdcard a /root/Storage.</string>
+    <string name="storage_access_not_enforced">Nevynuceno</string>
+    <string name="storage_access_not_enforced_hint">Přístup ke všem souborům je stále zapnutý, takže program, který DroidDeck obejde, se dostane ke všemu.</string>
+    <string name="storage_access_turn_off">Vypnout v Androidu</string>
+    <string name="storage_access_needs_all">Vyžaduje přístup ke všem souborům</string>
+    <string name="storage_access_needs_all_hint">Android nedal DroidDecku přístup ke všem souborům.</string>
+    <string name="storage_access_allow">Povolit v Androidu</string>
+    <string name="storage_access_android">Přístup ke všem souborům v Androidu</string>
+    <string name="storage_access_android_on">Zapnuto</string>
+    <string name="storage_access_android_off">Vypnuto</string>
+    <string name="storage_access_footer">Netýká se knihovny her na SD kartě. Změny platí od příští relace.</string>
+    <string name="storage_folder_unsupported">Tuto složku nelze sdílet s Linuxem. Vyberte složku v úložišti telefonu nebo na SD kartě.</string>
+    <string name="storage_phone_folder_add">Přidat složku</string>
 </resources>

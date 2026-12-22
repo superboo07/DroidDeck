@@ -3438,7 +3438,6 @@
     <string name="storage_default_title">默认存储</string>
     <string name="storage_default_hint">新的商店安装将保存到所选位置。现有游戏保持原位。Steam 库使用各自的设置。</string>
     <string name="storage_shared_mount">在 Linux 中使用手机存储</string>
-    <string name="storage_shared_mount_hint">将手机内部存储挂载到 /root/Storage。关闭后，只会挂载你从中添加的游戏文件夹。不影响 SD 卡。下次会话生效。</string>
     <string name="storage_proton_card">将 Proton 保留在 SD 卡上</string>
     <string name="storage_proton_card_hint">将 DroidDeck-Proton 的 Windows 文件移到卡上，每个版本约 1.7 GB。游戏启动会慢几秒，且需要插入 SD 卡。</string>
     <string name="storage_proton_card_moving">正在移动 Proton… %1$d%%</string>
@@ -5186,4 +5185,23 @@
     <plurals name="upd_save_states_warning">
         <item quantity="other">本次安装可能会丢弃 %d 个即时存档。若要保留进度，请取消安装，读取每个存档并在游戏内保存。常规游戏内存档不受影响。</item>
     </plurals>
+    <string name="storage_access_title">Linux 可以看到的内容</string>
+    <string name="storage_access_none">无</string>
+    <string name="storage_access_folders">所选</string>
+    <string name="storage_access_all">全部</string>
+    <string name="storage_access_none_hint">Linux 程序无法打开手机存储中的任何内容。</string>
+    <string name="storage_access_folders_hint">只有这些文件夹会显示在 Linux 中，路径与 Android 相同。</string>
+    <string name="storage_access_all_hint">Linux 可在 /sdcard 和 /root/Storage 看到手机的全部存储。</string>
+    <string name="storage_access_not_enforced">未强制执行</string>
+    <string name="storage_access_not_enforced_hint">“所有文件访问权限”仍处于开启状态，因此绕过 DroidDeck 的程序仍可访问所有内容。</string>
+    <string name="storage_access_turn_off">在 Android 中关闭</string>
+    <string name="storage_access_needs_all">需要所有文件访问权限</string>
+    <string name="storage_access_needs_all_hint">Android 尚未授予 DroidDeck 所有文件访问权限。</string>
+    <string name="storage_access_allow">在 Android 中允许</string>
+    <string name="storage_access_android">Android 的所有文件访问权限</string>
+    <string name="storage_access_android_on">已开启</string>
+    <string name="storage_access_android_off">已关闭</string>
+    <string name="storage_access_footer">不影响 SD 卡游戏库。更改将在下次会话生效。</string>
+    <string name="storage_folder_unsupported">该文件夹无法与 Linux 共享。请选择手机存储或 SD 卡中的文件夹。</string>
+    <string name="storage_phone_folder_add">添加文件夹</string>
 </resources>

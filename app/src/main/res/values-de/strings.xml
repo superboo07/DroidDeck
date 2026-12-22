@@ -3468,7 +3468,6 @@
     <string name="storage_default_title">Standardspeicher</string>
     <string name="storage_default_hint">Neue Store-Installationen landen am ausgewählten Ort. Vorhandene Spiele bleiben, wo sie sind. Steam-Bibliotheken behalten ihre eigene Einstellung.</string>
     <string name="storage_shared_mount">Telefonspeicher in Linux</string>
-    <string name="storage_shared_mount_hint">Bindet den internen Speicher deines Telefons unter /root/Storage ein. Wenn aus, werden nur Spielordner eingebunden, die du daraus hinzugefügt hast. SD-Karten sind nicht betroffen. Gilt ab der nächsten Sitzung.</string>
     <string name="storage_proton_card">Proton auf der SD-Karte behalten</string>
     <string name="storage_proton_card_hint">Verschiebt die Windows-Dateien von DroidDeck-Proton auf die Karte, etwa 1,7 GB pro Version. Spiele starten einige Sekunden langsamer und brauchen die eingelegte Karte.</string>
     <string name="storage_proton_card_moving">Proton wird verschoben… %1$d%%</string>
@@ -5219,4 +5218,23 @@
         <item quantity="one">Diese Installation kann %d Spielstand verwerfen. Um deinen Fortschritt zu behalten, brich ab, lade den Stand und speichere im Spiel. Normale Spielstände im Spiel sind nicht betroffen.</item>
         <item quantity="other">Diese Installation kann %d Spielstände verwerfen. Um deinen Fortschritt zu behalten, brich ab, lade jeden Stand und speichere im Spiel. Normale Spielstände im Spiel sind nicht betroffen.</item>
     </plurals>
+    <string name="storage_access_title">Was Linux sehen kann</string>
+    <string name="storage_access_none">Nichts</string>
+    <string name="storage_access_folders">Ausgewählte</string>
+    <string name="storage_access_all">Alles</string>
+    <string name="storage_access_none_hint">Linux-Programme können im Speicher deines Telefons nichts öffnen.</string>
+    <string name="storage_access_folders_hint">Nur diese Ordner erscheinen in Linux, unter denselben Pfaden wie in Android.</string>
+    <string name="storage_access_all_hint">Linux sieht den gesamten Speicher deines Telefons unter /sdcard und /root/Storage.</string>
+    <string name="storage_access_not_enforced">Nicht erzwungen</string>
+    <string name="storage_access_not_enforced_hint">Der Zugriff auf alle Dateien ist noch an. Ein Programm, das DroidDeck umgeht, kann also weiterhin alles erreichen.</string>
+    <string name="storage_access_turn_off">In Android ausschalten</string>
+    <string name="storage_access_needs_all">Benötigt Zugriff auf alle Dateien</string>
+    <string name="storage_access_needs_all_hint">Android hat DroidDeck keinen Zugriff auf alle Dateien gegeben.</string>
+    <string name="storage_access_allow">In Android erlauben</string>
+    <string name="storage_access_android">Androids Zugriff auf alle Dateien</string>
+    <string name="storage_access_android_on">An</string>
+    <string name="storage_access_android_off">Aus</string>
+    <string name="storage_access_footer">Gilt nicht für die Spielebibliothek auf der SD-Karte. Änderungen gelten ab der nächsten Sitzung.</string>
+    <string name="storage_folder_unsupported">Dieser Ordner kann nicht mit Linux geteilt werden. Wähle einen Ordner im Telefonspeicher oder auf der SD-Karte.</string>
+    <string name="storage_phone_folder_add">Ordner hinzufügen</string>
 </resources>

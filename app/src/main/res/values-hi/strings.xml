@@ -3468,7 +3468,6 @@
     <string name="storage_default_title">डिफ़ॉल्ट स्टोरेज</string>
     <string name="storage_default_hint">स्टोर से नए इंस्टॉल चुनी गई जगह पर जाते हैं। मौजूदा गेम जहां हैं वहीं रहते हैं। Steam लाइब्रेरी अपनी सेटिंग रखती हैं।</string>
     <string name="storage_shared_mount">Linux में फ़ोन स्टोरेज</string>
-    <string name="storage_shared_mount_hint">आपके फ़ोन का इंटरनल स्टोरेज /root/Storage पर माउंट करता है। बंद होने पर केवल वही गेम फ़ोल्डर माउंट होते हैं जो आपने उसमें से जोड़े हैं। SD कार्ड पर असर नहीं पड़ता। अगले सत्र से लागू होता है।</string>
     <string name="storage_proton_card">Proton को SD कार्ड पर रखें</string>
     <string name="storage_proton_card_hint">DroidDeck-Proton की Windows फ़ाइलों को कार्ड पर ले जाता है, प्रति संस्करण लगभग 1.7 GB। गेम कुछ सेकंड धीरे शुरू होते हैं और कार्ड लगा होना ज़रूरी है।</string>
     <string name="storage_proton_card_moving">Proton ले जाया जा रहा है… %1$d%%</string>
@@ -5219,4 +5218,23 @@
         <item quantity="one">यह इंस्टॉल %d सेव स्टेट को फेंक सकता है। अपनी प्रगति बनाए रखने के लिए रद्द करें, स्टेट लोड करें और गेम में सेव करें। नियमित इन-गेम सेव प्रभावित नहीं होतीं।</item>
         <item quantity="other">यह इंस्टॉल %d सेव स्टेट फेंक सकता है। अपनी प्रगति बनाए रखने के लिए रद्द करें, हर स्टेट लोड करें और गेम में सेव करें। नियमित इन-गेम सेव प्रभावित नहीं होतीं।</item>
     </plurals>
+    <string name="storage_access_title">Linux क्या देख सकता है</string>
+    <string name="storage_access_none">कुछ नहीं</string>
+    <string name="storage_access_folders">चुने हुए</string>
+    <string name="storage_access_all">सब कुछ</string>
+    <string name="storage_access_none_hint">Linux प्रोग्राम आपके फ़ोन के स्टोरेज में कुछ भी नहीं खोल सकते.</string>
+    <string name="storage_access_folders_hint">Linux में सिर्फ़ ये फ़ोल्डर दिखते हैं, उन्हीं पाथ पर जो Android इस्तेमाल करता है.</string>
+    <string name="storage_access_all_hint">Linux को आपके फ़ोन का पूरा स्टोरेज /sdcard और /root/Storage पर दिखता है.</string>
+    <string name="storage_access_not_enforced">लागू नहीं</string>
+    <string name="storage_access_not_enforced_hint">सभी फ़ाइलों का ऐक्सेस अब भी चालू है, इसलिए DroidDeck को बायपास करने वाला प्रोग्राम अब भी हर चीज़ तक पहुँच सकता है.</string>
+    <string name="storage_access_turn_off">Android में बंद करें</string>
+    <string name="storage_access_needs_all">सभी फ़ाइलों का ऐक्सेस ज़रूरी है</string>
+    <string name="storage_access_needs_all_hint">Android ने DroidDeck को सभी फ़ाइलों का ऐक्सेस नहीं दिया है.</string>
+    <string name="storage_access_allow">Android में अनुमति दें</string>
+    <string name="storage_access_android">Android का सभी फ़ाइलों का ऐक्सेस</string>
+    <string name="storage_access_android_on">चालू</string>
+    <string name="storage_access_android_off">बंद</string>
+    <string name="storage_access_footer">SD कार्ड की गेम लाइब्रेरी पर असर नहीं पड़ता. बदलाव अगले सेशन से लागू होंगे.</string>
+    <string name="storage_folder_unsupported">वह फ़ोल्डर Linux के साथ शेयर नहीं किया जा सकता. अपने फ़ोन के स्टोरेज या SD कार्ड का कोई फ़ोल्डर चुनें.</string>
+    <string name="storage_phone_folder_add">फ़ोल्डर जोड़ें</string>
 </resources>

@@ -3523,7 +3523,6 @@
     <string name="storage_default_title">Armazenamento padrão</string>
     <string name="storage_default_hint">Novas instalações das lojas vão para o local selecionado. Jogos existentes ficam onde estão. As bibliotecas da Steam mantêm a própria configuração.</string>
     <string name="storage_shared_mount">Armazenamento do celular no Linux</string>
-    <string name="storage_shared_mount_hint">Monta o armazenamento interno do celular em /root/Storage. Desativado, só as pastas de jogos que você adicionou dele são montadas. Cartões SD não são afetados. Vale a partir da próxima sessão.</string>
     <string name="storage_proton_card">Manter o Proton no cartão SD</string>
     <string name="storage_proton_card_hint">Move os arquivos do Windows do DroidDeck-Proton para o cartão, cerca de 1,7 GB por versão. Os jogos iniciam alguns segundos mais devagar e precisam que o cartão esteja inserido.</string>
     <string name="storage_proton_card_moving">Movendo o Proton… %1$d%%</string>
@@ -5260,4 +5259,23 @@
         <item quantity="one">Esta instalação pode descartar %d estado salvo. Para manter seu progresso, cancele, carregue o estado e salve no jogo. Os salvamentos normais no jogo não são afetados.</item>
         <item quantity="other">Esta instalação pode descartar %d estados salvos. Para manter seu progresso, cancele, carregue cada estado e salve no jogo. Os salvamentos normais no jogo não são afetados.</item>
     </plurals>
+    <string name="storage_access_title">O que o Linux pode ver</string>
+    <string name="storage_access_none">Nada</string>
+    <string name="storage_access_folders">Escolhidas</string>
+    <string name="storage_access_all">Tudo</string>
+    <string name="storage_access_none_hint">Os programas do Linux não podem abrir nada no armazenamento do celular.</string>
+    <string name="storage_access_folders_hint">Só estas pastas aparecem no Linux, nos mesmos caminhos que o Android usa.</string>
+    <string name="storage_access_all_hint">O Linux vê todo o armazenamento do celular em /sdcard e /root/Storage.</string>
+    <string name="storage_access_not_enforced">Sem garantia</string>
+    <string name="storage_access_not_enforced_hint">O acesso a todos os arquivos ainda está ativado, então um programa que contorne o DroidDeck ainda pode acessar tudo.</string>
+    <string name="storage_access_turn_off">Desativar no Android</string>
+    <string name="storage_access_needs_all">Precisa do acesso a todos os arquivos</string>
+    <string name="storage_access_needs_all_hint">O Android não deu ao DroidDeck acesso a todos os arquivos.</string>
+    <string name="storage_access_allow">Permitir no Android</string>
+    <string name="storage_access_android">Acesso a todos os arquivos do Android</string>
+    <string name="storage_access_android_on">Ativado</string>
+    <string name="storage_access_android_off">Desativado</string>
+    <string name="storage_access_footer">Não afeta a biblioteca de jogos do cartão SD. As mudanças valem a partir da próxima sessão.</string>
+    <string name="storage_folder_unsupported">Esta pasta não pode ser compartilhada com o Linux. Escolha uma pasta do armazenamento do celular ou do cartão SD.</string>
+    <string name="storage_phone_folder_add">Adicionar pasta</string>
 </resources>

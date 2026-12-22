@@ -3438,7 +3438,6 @@
     <string name="storage_default_title">พื้นที่จัดเก็บเริ่มต้น</string>
     <string name="storage_default_hint">การติดตั้งใหม่จากสโตร์จะไปยังตำแหน่งที่เลือก เกมที่มีอยู่จะอยู่ที่เดิม ไลบรารี Steam ใช้การตั้งค่าของตัวเอง</string>
     <string name="storage_shared_mount">ที่เก็บข้อมูลโทรศัพท์ใน Linux</string>
-    <string name="storage_shared_mount_hint">เมานต์ที่เก็บข้อมูลภายในของโทรศัพท์ไว้ที่ /root/Storage เมื่อปิด จะเมานต์เฉพาะโฟลเดอร์เกมที่คุณเพิ่มจากที่นั่น ไม่มีผลกับการ์ด SD มีผลในเซสชันถัดไป</string>
     <string name="storage_proton_card">เก็บ Proton ไว้ในการ์ด SD</string>
     <string name="storage_proton_card_hint">ย้ายไฟล์ Windows ของ DroidDeck-Proton ไปยังการ์ด ประมาณ 1.7 GB ต่อเวอร์ชัน เกมจะเริ่มช้ากว่าเดิมไม่กี่วินาที และต้องใส่การ์ดไว้</string>
     <string name="storage_proton_card_moving">กำลังย้าย Proton… %1$d%%</string>
@@ -5186,4 +5185,23 @@
     <plurals name="upd_save_states_warning">
         <item quantity="other">การติดตั้งนี้อาจทิ้งเซฟสเตท %d อัน เพื่อรักษาความคืบหน้า ยกเลิก โหลดสเตท แล้วเซฟในเกม เซฟในเกมปกติไม่ได้รับผลกระทบ</item>
     </plurals>
+    <string name="storage_access_title">สิ่งที่ Linux มองเห็น</string>
+    <string name="storage_access_none">ไม่มี</string>
+    <string name="storage_access_folders">ที่เลือก</string>
+    <string name="storage_access_all">ทั้งหมด</string>
+    <string name="storage_access_none_hint">โปรแกรม Linux เปิดอะไรในที่เก็บข้อมูลของโทรศัพท์ไม่ได้</string>
+    <string name="storage_access_folders_hint">เฉพาะโฟลเดอร์เหล่านี้ที่แสดงใน Linux โดยใช้เส้นทางเดียวกับ Android</string>
+    <string name="storage_access_all_hint">Linux เห็นที่เก็บข้อมูลทั้งหมดของโทรศัพท์ที่ /sdcard และ /root/Storage</string>
+    <string name="storage_access_not_enforced">ไม่ได้บังคับใช้</string>
+    <string name="storage_access_not_enforced_hint">การเข้าถึงไฟล์ทั้งหมดยังเปิดอยู่ โปรแกรมที่ข้าม DroidDeck จึงยังเข้าถึงได้ทุกอย่าง</string>
+    <string name="storage_access_turn_off">ปิดใน Android</string>
+    <string name="storage_access_needs_all">ต้องมีสิทธิ์เข้าถึงไฟล์ทั้งหมด</string>
+    <string name="storage_access_needs_all_hint">Android ยังไม่ได้ให้สิทธิ์ DroidDeck เข้าถึงไฟล์ทั้งหมด</string>
+    <string name="storage_access_allow">อนุญาตใน Android</string>
+    <string name="storage_access_android">การเข้าถึงไฟล์ทั้งหมดของ Android</string>
+    <string name="storage_access_android_on">เปิด</string>
+    <string name="storage_access_android_off">ปิด</string>
+    <string name="storage_access_footer">ไม่มีผลกับคลังเกมในการ์ด SD การเปลี่ยนแปลงจะมีผลในเซสชันถัดไป</string>
+    <string name="storage_folder_unsupported">แชร์โฟลเดอร์นั้นกับ Linux ไม่ได้ เลือกโฟลเดอร์ในที่เก็บข้อมูลของโทรศัพท์หรือการ์ด SD</string>
+    <string name="storage_phone_folder_add">เพิ่มโฟลเดอร์</string>
 </resources>

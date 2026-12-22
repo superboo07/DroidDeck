@@ -3592,7 +3592,6 @@
     <string name="storage_default_title">التخزين الافتراضي</string>
     <string name="storage_default_hint">تُثبَّت ألعاب المتاجر الجديدة في الموقع المحدد. تبقى الألعاب الحالية في مكانها. تحتفظ مكتبات Steam بإعدادها الخاص.</string>
     <string name="storage_shared_mount">مساحة تخزين الهاتف في Linux</string>
-    <string name="storage_shared_mount_hint">يربط مساحة التخزين الداخلية لهاتفك في /root/Storage. عند إيقافه، تُربط فقط مجلدات الألعاب التي أضفتها منها. لا تتأثر بطاقات SD. يُطبَّق في الجلسة التالية.</string>
     <string name="storage_proton_card">إبقاء Proton على بطاقة SD</string>
     <string name="storage_proton_card_hint">ينقل ملفات DroidDeck-Proton الخاصة بنظام Windows إلى البطاقة، بحجم نحو 1.7 غيغابايت لكل إصدار. تبدأ الألعاب بعد بضع ثوانٍ أبطأ، وتحتاج إلى إدخال البطاقة.</string>
     <string name="storage_proton_card_moving">جارٍ نقل Proton… %1$d%%</string>
@@ -5391,4 +5390,23 @@
         <item quantity="many">قد يؤدي هذا التثبيت إلى حذف %d من الحالات المحفوظة. للحفاظ على تقدمك، ألغِ وحمّل الحالة واحفظ في اللعبة. لا تتأثر عمليات الحفظ العادية داخل اللعبة.</item>
         <item quantity="other">قد يؤدي هذا التثبيت إلى حذف %d من الحالات المحفوظة. للحفاظ على تقدمك، ألغِ وحمّل الحالة واحفظ في اللعبة. لا تتأثر عمليات الحفظ العادية داخل اللعبة.</item>
     </plurals>
+    <string name="storage_access_title">ما يمكن لـ Linux رؤيته</string>
+    <string name="storage_access_none">لا شيء</string>
+    <string name="storage_access_folders">المختارة</string>
+    <string name="storage_access_all">كل شيء</string>
+    <string name="storage_access_none_hint">لا تستطيع برامج Linux فتح أي شيء في مساحة تخزين هاتفك.</string>
+    <string name="storage_access_folders_hint">تظهر هذه المجلدات فقط في Linux، بالمسارات نفسها التي يستخدمها Android.</string>
+    <string name="storage_access_all_hint">يرى Linux كل مساحة تخزين هاتفك في ‎/sdcard‎ و‎/root/Storage‎.</string>
+    <string name="storage_access_not_enforced">غير مفروض</string>
+    <string name="storage_access_not_enforced_hint">لا يزال الوصول إلى كل الملفات مفعّلًا، لذا يمكن لبرنامج يتجاوز DroidDeck الوصول إلى كل شيء.</string>
+    <string name="storage_access_turn_off">إيقاف في Android</string>
+    <string name="storage_access_needs_all">يتطلب الوصول إلى كل الملفات</string>
+    <string name="storage_access_needs_all_hint">لم يمنح Android تطبيق DroidDeck الوصول إلى كل الملفات.</string>
+    <string name="storage_access_allow">سماح في Android</string>
+    <string name="storage_access_android">الوصول إلى كل الملفات في Android</string>
+    <string name="storage_access_android_on">مفعّل</string>
+    <string name="storage_access_android_off">متوقف</string>
+    <string name="storage_access_footer">لا يؤثر في مكتبة الألعاب على بطاقة SD. تُطبّق التغييرات في الجلسة التالية.</string>
+    <string name="storage_folder_unsupported">لا يمكن مشاركة هذا المجلد مع Linux. اختر مجلدًا داخل مساحة تخزين هاتفك أو بطاقة SD.</string>
+    <string name="storage_phone_folder_add">إضافة مجلد</string>
 </resources>
