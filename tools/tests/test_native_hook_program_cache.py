@@ -452,6 +452,29 @@ class NativeHookProgramCacheTest(unittest.TestCase):
         self.assertFalse(first.exists())
         self.assertFalse(Path(str(first) + ".exe").is_symlink())
 
+    def test_a_copy_that_a_loader_has_yet_to_open_stays(self):
+        program = self.root / "usr/bin/static-loading"
+        shutil.copy2(self.static, program)
+        # as libddexec.so: it opens the program after the exec, by the name it was given
+        loader = Path(self.tmp.name) / "libddexec.so"
+        loader.write_text("#!/bin/sh\necho opening\nread go\nunset LD_PRELOAD\nexec \"$1\"\n")
+        loader.chmod(0o755)
+        cmd, env = self.command(program)
+        if self.prefix:
+            cmd[len(self.prefix):len(self.prefix)] = ["-E", f"DDNATV_EXEC={loader}"]
+        else:
+            env["DDNATV_EXEC"] = str(loader)
+        with subprocess.Popen(cmd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as loading:
+            self.assertEqual(loading.stdout.readline(), "opening\n")
+            [first] = self.cache_entries(program)
+            program.write_bytes(self.static.read_bytes() + b"\0" * 16)
+            self.assertEqual(self.start(program).stdout, "ran\n")
+            self.assertTrue(first.exists())
+            self.assertEqual(loading.communicate("\n", timeout=60)[0], "ran\n")
+        program.write_bytes(self.static.read_bytes() + b"\0" * 32)
+        self.assertEqual(self.start(program).stdout, "ran\n")
+        self.assertFalse(first.exists())
+
     def test_links_of_copies_that_are_gone_are_removed(self):
         program = self.root / "usr/bin/static-links"
         shutil.copy2(self.static, program)

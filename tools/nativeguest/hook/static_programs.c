@@ -336,6 +336,45 @@ static int program_cache_remove(int dir, const char *dir_path, const char *entry
     return 1;
 }
 
+// Whether the process `pid` is being started from the copy `name` through ld.so or libddexec.so: its exec has let go
+// of the lock, and the copy is opened after that, by the name in the command line. One whose exec is not done has no
+// command line yet and may be started from any copy.
+static int program_cache_starting(const char *pid, const char *name) {
+    char file[64], real[PATH_MAX], exe[8], *text = malloc(65536);
+    if (!text) return 1;
+    snprintf(file, sizeof(file), "/proc/%.20s/cmdline", pid);
+    const char *at = proc_pid_path(file, real, sizeof(real));  // a restored session lists its old ids
+    int fd = (int)call_orig_syscall(SYS_openat, AT_FDCWD, (unsigned long)(at ? at : file), O_RDONLY | O_CLOEXEC, 0, 0, 0), found = 0;
+    if (fd < 0) {
+        found = lent_exhausted(errno);
+        free(text);
+        return found;
+    }
+    size_t used = 0, len = strlen(name);
+    for (long n; used < 65535 && (n = call_orig_syscall(SYS_read, (unsigned long)fd, (unsigned long)(text + used), 65535 - used, 0, 0, 0)) > 0;)
+        used += (size_t)n;
+    call_orig_syscall(SYS_close, (unsigned long)fd, 0, 0, 0, 0, 0);
+    text[used] = '\0';
+    if (!used) {
+        // nor has one that has ended, or that is the kernel's own
+        struct stat st;
+        snprintf(file, sizeof(file), "/proc/%.20s/exe", pid);
+        at = proc_pid_path(file, real, sizeof(real));
+        found = raw_readlinkat(AT_FDCWD, at ? at : file, exe, sizeof(exe)) > 0;
+        if (!found && errno == EACCES) {
+            snprintf(file, sizeof(file), "/proc/%.20s/stat", pid);
+            at = proc_pid_path(file, real, sizeof(real));
+            found = raw_fstatat(AT_FDCWD, at ? at : file, &st, 0) == 0 && st.st_uid == (uid_t)call_orig_syscall(SYS_geteuid, 0, 0, 0, 0, 0, 0);
+        }
+    }
+    for (size_t i = 0; !found && i < used; i += strlen(text + i) + 1) {
+        size_t arg = strlen(text + i);
+        found = arg > len && text[i + arg - len - 1] == '/' && !strcmp(text + i + arg - len, name);
+    }
+    free(text);
+    return found;
+}
+
 // Whether a process runs from the copy `name` of the cache. A kernel that can tells it at once and for certain
 // (ETXTBSY, program_cache_remove); this is for a copy that is run by another program.
 static int program_cache_running(const char *dir_path, const char *name) {
@@ -348,6 +387,8 @@ static int program_cache_running(const char *dir_path, const char *name) {
     struct dirent *e;
     while (!running && (e = readdir(d)) != NULL) {
         if (e->d_name[0] < '1' || e->d_name[0] > '9') continue;
+        // before its maps: a program may write over its command line once it has its copy
+        if ((running = program_cache_starting(e->d_name, name))) break;
         // what an emulator or ld.so runs is mapped by it
         snprintf(link, sizeof(link), "/proc/%.20s/maps", e->d_name);
         int fd = open(link, O_RDONLY | O_CLOEXEC);
