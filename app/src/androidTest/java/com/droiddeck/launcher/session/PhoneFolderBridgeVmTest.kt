@@ -174,6 +174,19 @@ class PhoneFolderBridgeVmTest {
         assertEquals(4, onPhone().size)
     }
 
+    @Test fun whatAProgramWritesWhileItsFileIsCopiedIsKept() {
+        bridge!!.close()
+        leave("big.bin") { f -> f.outputStream().use { out -> val mb = ByteArray(1 shl 20) { 7 }; repeat(400) { out.write(mb) } } }
+        start()
+        waitFor("the copy") { onPhone().any { it != "big.bin" } }
+        shadow("big.bin").appendText("tail")
+        assertTrue("the copy was over already", "big.bin" !in onPhone())
+        waitFor("the file on the phone") { "big.bin" in onPhone() && !shadow("big.bin").let { it.exists() && !isPlaceholder(it.name) } }
+        assertEquals("tail", shell("tail -c 4 $PHONE/big.bin"))
+        assertEquals(setOf("big.bin"), onPhone())
+        assertTrue(!recovery.exists())
+    }
+
     @Test fun aFolderAProgramLeftIsPutOnThePhoneOnce() {
         shell("mkdir $PHONE/there; printf phone > $PHONE/there/kept.txt")
         list { shadow("there").isDirectory }
