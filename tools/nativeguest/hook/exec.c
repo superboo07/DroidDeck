@@ -342,7 +342,32 @@ static int is_ldconfig_name(const char *name) {
 struct ldso_direct {
     char prog[PATH_MAX];
     char lib_path[PATH_MAX * 6];
+    char preload[PATH_MAX * 2];
 };
+
+// The list `value` with each absolute path that the rootfs has mapped into it, in `out`; `value` itself when it
+// does not fit
+static const char *map_path_list(const char *value, const char *separators, char *out, size_t size) {
+    size_t used = 0;
+    for (const char *p = value;; p++) {
+        size_t len = strcspn(p, separators);
+        char path[PATH_MAX], mapped_buf[PATH_MAX];
+        const char *from = p;
+        if (*p == '/' && len < sizeof(path)) {
+            memcpy(path, p, len);
+            path[len] = '\0';
+            const char *mapped = rewrite_path(path, mapped_buf, sizeof(mapped_buf));
+            if (mapped != path && call_orig_syscall(SYS_faccessat, AT_FDCWD, (unsigned long)mapped, F_OK, 0, 0, 0) == 0) from = mapped;
+        }
+        size_t add = from == p ? len : strlen(from);
+        if (used + add + 2 > size) return value;
+        memcpy(out + used, from, add);
+        used += add;
+        p += len;
+        out[used++] = *p;
+        if (!*p) return out;
+    }
+}
 
 // ld.so started directly (ldd, "ld.so --list PROGRAM", "ld.so PROGRAM"): the program it loads
 // gets the --library-path a start of its own gets, or ldd reports its libraries as not found,
@@ -356,8 +381,8 @@ static char **ldso_direct_argv(char *const argv[], char *const envp[], struct ld
     while (argv[argc]) argc++;
     const char *prog = argv[pi];
     if (caller_lib_path) {
-        // the caller's own --library-path stays as it is; only the program is mapped (when it is
-        // in the rootfs: a caller can also name a file by its real path)
+        // the caller's own --library-path is kept, with what the rootfs has of it mapped, as the program is
+        // (a caller can also name a file by its real path)
         if (prog[0] == '/') {
             const char *mapped = rewrite_path(prog, buf->prog, sizeof(buf->prog));
             int fd = mapped != prog ? (int)syscall(SYS_openat, AT_FDCWD, mapped, O_PATH | O_CLOEXEC) : -1;
@@ -372,6 +397,10 @@ static char **ldso_direct_argv(char *const argv[], char *const envp[], struct ld
             return NULL;
         }
         for (int i = 0; i <= argc; i++) out[i] = argv[i];
+        for (int i = 1; i + 1 < pi; i++) {
+            if (!strcmp(argv[i], "--library-path")) out[i + 1] = (char *)map_path_list(argv[i + 1], ":;", buf->lib_path, sizeof(buf->lib_path));
+            if (!strcmp(argv[i], "--preload")) out[i + 1] = (char *)map_path_list(argv[i + 1], ": ", buf->preload, sizeof(buf->preload));
+        }
         out[pi] = (char *)prog;
         return out;
     }

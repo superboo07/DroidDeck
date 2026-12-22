@@ -380,6 +380,9 @@ class NativeHookProgramCacheTest(unittest.TestCase):
         cmd, env = self.command(program, *args, loader=loader)
         return subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=120)
 
+    def guest(self, program):
+        return "/" + str(program.relative_to(self.root))
+
     def cache_entries(self, program):
         st = program.stat()
         cache = self.root / "var/cache/droiddeck-programs"
@@ -411,7 +414,7 @@ class NativeHookProgramCacheTest(unittest.TestCase):
         link = self.root / "usr/bin/a-link"
         link.symlink_to("somewhere/else")
         result = self.start(program, "exe", str(link))
-        self.assertEqual(result.stdout.split(), [str(program), "somewhere/else", "4", str(program)], result)
+        self.assertEqual(result.stdout.split(), [self.guest(program), "somewhere/else", "4", self.guest(program)], result)
         self.assertEqual(len(self.cache_entries(program)), 1)
 
     def test_a_static_program_a_loader_started_knows_its_own_path(self):
@@ -425,7 +428,7 @@ class NativeHookProgramCacheTest(unittest.TestCase):
             if not loader.exists():
                 shutil.copy2(self.ddexec, loader)
             result = self.start(program, "exe", str(link), loader=loader)
-            self.assertEqual(result.stdout.split(), [str(program), "somewhere/else", "4", str(program)], result)
+            self.assertEqual(result.stdout.split(), [self.guest(program), "somewhere/else", "4", self.guest(program)], result)
             self.assertEqual(len(self.cache_entries(program)), 1)
 
     def test_a_static_program_with_no_other_call_to_change_knows_its_own_path(self):
@@ -436,9 +439,9 @@ class NativeHookProgramCacheTest(unittest.TestCase):
         asked = ["/proc/self/exe", "/proc/thread-self/exe", "@/proc/self", f"#{folder}/exe", f"{folder}/exe", "/proc//self/exe",
                  "/proc/self/../self/exe"]
         result = self.start(program, *asked)
-        self.assertEqual(result.stdout.splitlines()[0], str(program), result)
+        self.assertEqual(result.stdout.splitlines()[0], self.guest(program), result)
         result = self.start(program, *asked, str(folder), "/no/such/exe", loader=self.ddexec)
-        self.assertEqual(result.stdout.split("\n"), [str(program)] * len(asked) + ["/proc/self", "", ""], result)
+        self.assertEqual(result.stdout.split("\n"), [self.guest(program)] * len(asked) + ["/proc/self", "", ""], result)
 
     def test_a_static_program_is_not_told_that_another_one_is_itself(self):
         program = self.root / "usr/bin/links-of-another"
@@ -453,7 +456,7 @@ class NativeHookProgramCacheTest(unittest.TestCase):
                                 "/proc/self/exe", loader=self.ddexec)
             kernel = os.readlink(f"/proc/{pid}/exe")
             running.communicate("", timeout=60)
-        self.assertEqual(result.stdout.splitlines(), [kernel] * 4 + [str(program)], result)
+        self.assertEqual(result.stdout.splitlines(), [kernel] * 4 + [self.guest(program)], result)
 
     def test_a_static_program_without_a_note_still_knows_its_own_path(self):
         program = self.root / "usr/bin/static-no-note"
@@ -462,13 +465,13 @@ class NativeHookProgramCacheTest(unittest.TestCase):
         link = self.root / "usr/bin/b-link"
         link.symlink_to("somewhere/else")
         result = self.start(program, "exe", str(link))
-        self.assertEqual(result.stdout.split(), [str(program), "somewhere/else", "4", str(program)], result)
+        self.assertEqual(result.stdout.split(), [self.guest(program), "somewhere/else", "4", self.guest(program)], result)
 
     def far_program_knows_its_own_path(self, program):
         program.chmod(0o755)
         result = self.start(program)
         # readlink with no room says EINVAL, into memory that is not there EFAULT, as for the program
-        self.assertEqual(result.stdout.split(), [str(program), str(program), "-1", "22", "-1", "14"], result)
+        self.assertEqual(result.stdout.split(), [self.guest(program), self.guest(program), "-1", "22", "-1", "14"], result)
         entries = self.cache_entries(program)
         self.assertEqual(len(entries), 1, entries)
         segments = loads(entries[0])
@@ -487,8 +490,8 @@ class NativeHookProgramCacheTest(unittest.TestCase):
         program = self.root / "usr/bin/static-far-no-note"
         program.write_bytes(without_notes(self.far.read_bytes()))
         segments = self.far_program_knows_its_own_path(program)
-        # and the table of its segments, with the new ones, in another
-        self.assertEqual(len(segments), len(loads(program)) + 2, segments)
+        # and the code and its memory in others
+        self.assertEqual(len(segments), len(loads(program)) + 3, segments)
 
     def arm_program_knows_its_own_path(self, name, lines):
         if name not in self.arm:
@@ -543,7 +546,7 @@ class NativeHookProgramCacheTest(unittest.TestCase):
             program.write_bytes(new.read_bytes())
             self.assertEqual(self.start(program).stdout, "ran\n")
             self.assertTrue(first.exists())
-            self.assertEqual(running.communicate("\n", timeout=60)[0], str(program) + "\n")
+            self.assertEqual(running.communicate("\n", timeout=60)[0], self.guest(program) + "\n")
         program.write_bytes(new.read_bytes() + b"\0" * 16)
         self.assertEqual(self.start(program).stdout, "ran\n")
         self.assertFalse(first.exists())

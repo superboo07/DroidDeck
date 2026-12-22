@@ -225,13 +225,14 @@ static void go_build_image(unsigned char *img, const struct gosys_hdr *strings, 
     memcpy(img + GOSYS_BLOB_SIZE - sizeof(t), &t, sizeof(t));
 }
 
-// A short fingerprint of the added code, so that a program patched by an older The native userland is looked at
+// A short fingerprint of the added code (that of other static programs too), so that a program patched by an older The native userland is looked at
 // again (the marker of a prepared program has it)
 static uint32_t go_blob_fingerprint(void) {
     static uint32_t fp;
     if (fp == 0) {
         uint32_t h = 2166136261u;
         for (size_t i = 0; i < GOSYS_BLOB_SIZE; i++) h = (h ^ gosys_blob[i]) * 16777619u;
+        for (size_t i = 0; i < sizeof(static_blob); i++) h = (h ^ static_blob[i]) * 16777619u;
         fp = h ? h : 1;
     }
     return fp;

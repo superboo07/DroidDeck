@@ -172,6 +172,14 @@ class NativeHookLdsoSpawnTest(unittest.TestCase):
         call = self.call("spawn", GUEST_LDSO, "--library-path", "/opt/own", "--list", GUEST_TOOL)
         self.assertEqual([GUEST_LDSO, "--library-path", "/opt/own", "--list", str(self.root / GUEST_TOOL.lstrip("/"))], call[1:])
 
+    def test_folders_of_the_rootfs_in_a_callers_library_path_are_mapped(self):
+        libs = "/usr/lib/aarch64-linux-gnu"
+        (self.root / libs.lstrip("/")).mkdir(parents=True, exist_ok=True)
+        for how in ("exec", "spawn"):
+            with self.subTest(how=how):
+                call = self.call(how, GUEST_LDSO, "--library-path", f"/opt/own:{libs}", "--list", GUEST_TOOL)
+                self.assertEqual(["--library-path", f"/opt/own:{self.root}{libs}"], call[2:4])
+
     def test_ldso_without_a_program_is_spawned_unchanged(self):
         call = self.call("spawn", GUEST_LDSO, "--version")
         self.assertEqual([GUEST_LDSO, "--version"], call[1:])

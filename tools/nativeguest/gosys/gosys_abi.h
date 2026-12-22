@@ -82,6 +82,13 @@ struct gosys_trailer {
 #define GOSYS_PLACED_PADDING 0u
 #define GOSYS_PLACED_APPENDED 1u
 
+// What a thunk in a copy of another static program asks of static.c, in x29
+#define STATIC_CALL 0          // make the call
+#define STATIC_ASK 1           // make it if it is served: x29 says whether it was
+#define STATIC_FORGET 2        // a vfork() has returned x0
+#define STATIC_CANCEL_MUSL 3   // STATIC_ASK in place of a call to musl's __syscall_cp_asm(cancelled, nr, arguments)
+#define STATIC_CANCEL_GLIBC 4  // and of glibc's __syscall_cancel_arch(cancelled, nr, arguments)
+
 _Static_assert(sizeof(struct gosys_trailer) == 64, "the trailer is 64 bytes");
 _Static_assert(sizeof(struct gosys_hdr) % 16 == 0, "the header keeps the code after it aligned");
 

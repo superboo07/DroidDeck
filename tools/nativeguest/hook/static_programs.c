@@ -1,7 +1,8 @@
 // Part of libddnatv-hook.so, included by ddnatv-hook.c (one translation unit, so the
 // parts share their static functions and are built with the same command as before).
 //
-// Statically linked programs: their seccomp-blocked system calls are patched before they run.
+// Statically linked programs: their seccomp-blocked system calls are patched before they run, and those that
+// carry paths go to added code (gosys/static.c).
 
 // ---- Static programs ----------------------------------------------------------------------
 // A statically linked program (gcc -static) carries its own copy of glibc, whose system calls the
@@ -240,6 +241,7 @@ static int elf_is_go(int fd, const struct ddnatv_phdr *ph, int n) {
 static int prepare_go_program(int fd, const char *path, const struct stat *st);
 static uint32_t go_blob_fingerprint(void);
 static int go_disabled(void);
+static int go_make_header(struct gosys_hdr *h);
 #endif
 
 // ---- The program cache ---------------------------------------------------------------------
@@ -279,8 +281,8 @@ static void program_cache_key(const char *path, const struct stat *st, int go_on
     char text[PATH_MAX + 128];
     char text_path[PATH_MAX * 2 + 160];
     // the change time too: a program rewritten with its size and modification time kept is another
-    // and the page size: the code a copy is given goes in pages of it (redirect_own_path)
-    snprintf(text, sizeof(text), "7 %lld %lld.%09ld %lld.%09ld %08x %d %d %ld %s%s", (long long)st->st_size,
+    // and the page size: the code a copy is given goes in pages of it (redirect_static_calls)
+    snprintf(text, sizeof(text), "8 %lld %lld.%09ld %lld.%09ld %08x %d %d %ld %s%s", (long long)st->st_size,
              (long long)st->st_mtim.tv_sec, (long)st->st_mtim.tv_nsec, (long long)st->st_ctim.tv_sec,
              (long)st->st_ctim.tv_nsec, fingerprint, go_only, loaded, sysconf(_SC_PAGESIZE), g_ddnatv_root, off);
     snprintf(text_path, sizeof(text_path), "%s %s", text, path);
@@ -594,14 +596,14 @@ static int patch_static_code(int fd, int wfd, const struct ddnatv_phdr *ph, int 
 
 #if defined(__aarch64__) && defined(DDNATV_HAVE_GOSYS)
 #define DDNATV_HAVE_OWN_PATH 1
-// ---- A static program's own path ---------------------------------------------------------------
-// A copy started in a program's place reads the copy's path from /proc/self/exe, or libddexec.so's when that
-// started it, where a program looks for the files it came with. Its readlink calls go to code added to the
-// copy in segments of its own (gosys/ownpath.c), which answers for the program's own link from a link beside
-// the copy that holds the program's path. Every other call is made as it was.
+// ---- A static program's calls --------------------------------------------------------------------
+// A static program makes its system calls itself, so Ubuntu's paths mean nothing to it, and it reads the
+// copy's path from /proc/self/exe, or libddexec.so's when that started it. Its calls that carry paths go to
+// code added to the copy in segments of its own (gosys/static.c), which maps them as the hook does for other
+// programs. Every other call is made as it was. A 32-bit program is only told its own path.
 //
 // Data at the code's end, written by the hook: the length of the copy's path (for the 32-bit code also the
-// stack it takes to read a link into), the copy's path and the path of the link.
+// stack it takes to read a link into), the copy's path and the path of the link that holds the program's.
 
 // The code for 32-bit ARM programs, in ARM code. It knows the link by the copy's path only: libddexec.so
 // starts no 32-bit programs. All registers but the result and the flags are kept. r7 is 85 (readlink) or
@@ -857,12 +859,14 @@ static int t32_movable(const unsigned char *p) {
     return 0;
 }
 
-enum { EXE_A64, EXE_A32, EXE_T_BL, EXE_T_RANGE };
+enum { EXE_A64, EXE_A32, EXE_T_BL, EXE_T_RANGE, EXE_A64_ASK, EXE_A64_CANCEL, EXE_A64_CLONE };
 struct exe_site {
     int kind, region;
-    uint64_t off, v;     // the instruction replaced (EXE_T_RANGE: the one before the svc, moved to the thunk)
+    uint64_t off, v;     // the instruction replaced (EXE_T_RANGE: the one before the svc, moved to the thunk;
+                         // EXE_A64_CANCEL: one that calls the function `svc`)
     uint32_t len;        // bytes replaced
-    uint64_t svc;        // EXE_T_RANGE: the svc
+    uint64_t svc;
+    int ask;             // EXE_A64_CANCEL: what its thunk asks
     uint64_t thunk;
 };
 struct exe_code { uint64_t off, v, size; unsigned char *bytes; };
@@ -871,8 +875,35 @@ struct exe_region { uint64_t v, off, room, size; int used, table; };
 #define EXE_SEG_ALIGN 0x10000ull
 #define EXE_MAX_REGIONS 8
 
+#define A64_SVC 0xd4000001u
+#define A64_KEEP_FP_LR 0xa9bf7bfdu  // stp x29, x30, [sp, #-16]!
+#define A64_GIVE_FP_LR 0xa8c17bfdu  // ldp x29, x30, [sp], #16
+#define A64_MOV_FP 0xd280001du      // mov x29, #0
+#define EXE_THUNK_MAX 48
+
+// The function that makes the calls a thread can be cancelled in, up to its svc: a signal handler takes a thread
+// between the two for one that has not made its call. The second word looks at whether it is cancelled.
+static const uint32_t k_a64_cancel_function[] = {
+    0xb9400000u, 0, 0xaa0103e8u, 0xaa0203e0u, 0xaa0303e1u, 0xaa0403e2u, 0xaa0503e3u, 0xaa0603e4u, 0xaa0703e5u, A64_SVC,
+};
+#define A64_CANCEL_WORDS (sizeof(k_a64_cancel_function) / 4)
+
+// What a thunk in place of a call to it asks (gosys_abi.h), or 0 when it is not one
+static int a64_cancel_function(const unsigned char *code) {
+    for (size_t k = 0; k < A64_CANCEL_WORDS; k++)
+        if (k != 1 && rd32(code + 4 * k) != k_a64_cancel_function[k]) return 0;
+    uint32_t looks = rd32(code + 4);
+    if ((looks & 0xff00001fu) == 0x35000000u) return STATIC_CANCEL_MUSL;    // cbnz w0
+    if ((looks & 0xfff8001fu) == 0x37180000u) return STATIC_CANCEL_GLIBC;   // tbnz w0, #3
+    return 0;
+}
+
 static uint32_t exe_thunk_size(const struct exe_site *s) {
-    if (s->kind == EXE_A64 || s->kind == EXE_A32) return 16;
+    if (s->kind == EXE_A64) return 20;
+    if (s->kind == EXE_A64_ASK) return 36;
+    if (s->kind == EXE_A64_CANCEL) return 32;
+    if (s->kind == EXE_A64_CLONE) return 40;
+    if (s->kind == EXE_A32) return 16;
     if (s->kind == EXE_T_BL) return 12;
     return (uint32_t)(s->len - 2 + 16 + 3) & ~3u;
 }
@@ -881,17 +912,68 @@ static uint32_t exe_thunk_size(const struct exe_site *s) {
 // do not reach each other
 static int exe_encode(const struct exe_site *s, const struct exe_code *code, uint64_t t, uint64_t stub,
                       unsigned char *site, unsigned char *thunk) {
-    uint32_t a, b, c;
+    uint32_t a, b, c, last;
     switch (s->kind) {
     case EXE_A64:
-        if (!a64_branch(0x14000000u, s->v, t, &a) || !a64_branch(0x94000000u, t + 4, stub, &b) ||
-            !a64_branch(0x14000000u, t + 12, s->v + 4, &c))
+        if (!a64_branch(0x14000000u, s->v, t, &a) || !a64_branch(0x94000000u, t + 8, stub, &b) ||
+            !a64_branch(0x14000000u, t + 16, s->v + 4, &c))
             return 0;
         wr32(site, a);
-        wr32(thunk, 0xa9bf7bfdu);      // stp x29, x30, [sp, #-16]!
-        wr32(thunk + 4, b);            // bl the code
-        wr32(thunk + 8, 0xa8c17bfdu);  // ldp x29, x30, [sp], #16
-        wr32(thunk + 12, c);           // b the instruction after the call
+        wr32(thunk, A64_KEEP_FP_LR);
+        wr32(thunk + 4, A64_MOV_FP | STATIC_CALL << 5);
+        wr32(thunk + 8, b);            // bl the code
+        wr32(thunk + 12, A64_GIVE_FP_LR);
+        wr32(thunk + 16, c);           // b the instruction after the call
+        return 1;
+    case EXE_A64_ASK:
+        // a call that is not served is made as it was
+        if (!a64_branch(0x14000000u, s->v, t, &a) || !a64_branch(0x94000000u, t + 8, stub, &b) ||
+            !a64_branch(0x14000000u, t + 24, s->v + 4, &c) || !a64_branch(0x14000000u, t + 32, s->v + 4, &last))
+            return 0;
+        wr32(site, a);
+        wr32(thunk, A64_KEEP_FP_LR);
+        wr32(thunk + 4, A64_MOV_FP | STATIC_ASK << 5);
+        wr32(thunk + 8, b);
+        wr32(thunk + 12, 0xb500001du | 4u << 5);  // cbnz x29, the last two
+        wr32(thunk + 16, A64_GIVE_FP_LR);
+        wr32(thunk + 20, A64_SVC);
+        wr32(thunk + 24, c);
+        wr32(thunk + 28, A64_GIVE_FP_LR);
+        wr32(thunk + 32, last);
+        return 1;
+    case EXE_A64_CANCEL: {
+        // a call that is not served is left to the function, which no instruction of may be another's: a signal
+        // handler knows by its addresses whether the thread has made its call
+        uint32_t calls = rd32(code->bytes + (s->off - code->off)) & 0xfc000000u;  // bl, b
+        if (!a64_branch(calls, s->v, t, &a) || !a64_branch(0x94000000u, t + 8, stub, &b) || !a64_branch(0x14000000u, t + 20, s->svc, &c))
+            return 0;
+        wr32(site, a);
+        wr32(thunk, A64_KEEP_FP_LR);
+        wr32(thunk + 4, A64_MOV_FP | (uint32_t)s->ask << 5);
+        wr32(thunk + 8, b);
+        wr32(thunk + 12, 0xb500001du | 3u << 5);  // cbnz x29, the last two
+        wr32(thunk + 16, A64_GIVE_FP_LR);
+        wr32(thunk + 20, c);
+        wr32(thunk + 24, A64_GIVE_FP_LR);
+        wr32(thunk + 28, 0xd65f03c0u);            // ret
+        return 1;
+    }
+    case EXE_A64_CLONE:
+        // nothing is on the stack at the svc: the child may run on another, or on its parent's
+        if (!a64_branch(0x14000000u, s->v, t, &a) || !a64_branch(0x94000000u, t + 20, stub, &b) ||
+            !a64_branch(0x14000000u, t + 28, s->v + 4, &c) || !a64_branch(0x14000000u, t + 36, s->v + 4, &last))
+            return 0;
+        wr32(site, a);
+        wr32(thunk, 0x36700000u | 8u << 5);         // tbz w0, #14 (CLONE_VFORK), the last two
+        wr32(thunk + 4, A64_SVC);
+        wr32(thunk + 8, 0xb4000000u | 5u << 5);     // cbz x0, the first b
+        wr32(thunk + 12, A64_KEEP_FP_LR);
+        wr32(thunk + 16, A64_MOV_FP | STATIC_FORGET << 5);
+        wr32(thunk + 20, b);
+        wr32(thunk + 24, A64_GIVE_FP_LR);
+        wr32(thunk + 28, c);
+        wr32(thunk + 32, A64_SVC);
+        wr32(thunk + 36, last);
         return 1;
     case EXE_A32:
         if (!a32_branch(0xea000000u, s->v, t, &a) || !a32_branch(0xeb000000u, t + 4, stub, &b) ||
@@ -941,34 +1023,105 @@ static int exe_add_site(struct exe_site **sites, int *n, int *cap, const struct 
     return 0;
 }
 
-static int exe_readlink_nr(uint32_t nr, int arm) { return arm ? nr == 85 || nr == 332 : nr == 78; }
+static int exe_readlink_nr(uint32_t nr) { return nr == 85 || nr == 332; }
 
-// The readlink calls in `c`: -1 when memory runs out
+// The calls of AArch64 that gosys/static.c does something for
+static int a64_served(uint32_t nr) {
+    switch (nr) {
+    case 5: case 6: case 8: case 9: case 11: case 12: case 14: case 15: case 17:         // the xattr calls by path, getcwd
+    case 23: case 24: case 25: case 27:                                                  // dup dup3 fcntl inotify_add_watch
+    case 33: case 34: case 35: case 36: case 37: case 38:                                // mknodat to renameat
+    case 43: case 45: case 48: case 49: case 50: case 51: case 52: case 53: case 54:     // statfs truncate faccessat to fchownat
+    case 56: case 57: case 61: case 78: case 79: case 80: case 88:                       // openat close getdents64 readlinkat to utimensat
+    case 200: case 203: case 221: case 222: case 264: case 276: case 281: case 291:                // bind connect execve mmap name_to_handle_at renameat2 execveat statx
+    case 437: case 439: case 452:                                                        // openat2 faccessat2 fchmodat2
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+// Whether it puts another register or what is in memory in x8
+static int a64_loads_x8(uint32_t insn) {
+    if ((insn & 0x1f) != 8) return 0;
+    return (insn & 0x7fe0ffe0u) == 0x2a0003e0u ||                                         // mov
+           (insn & 0x3b400000u) == 0x39400000u || (insn & 0x3b800000u) == 0x39800000u ||  // ldr, ldrsw
+           (insn & 0x3b600000u) == 0x38400000u || (insn & 0x3ba00000u) == 0x38800000u;
+}
+
+// Where a branch at `v` goes, or 0
+static uint64_t a64_branch_target(uint32_t insn, uint64_t v) {
+    int64_t by;
+    if ((insn & 0x7c000000u) == 0x14000000u) by = (int64_t)((uint64_t)insn << 38) >> 36;                                              // b, bl
+    else if ((insn & 0xff000010u) == 0x54000000u || (insn & 0x7e000000u) == 0x34000000u) by = (int64_t)((uint64_t)(insn >> 5) << 45) >> 43;  // b.cond, cbz
+    else if ((insn & 0x7e000000u) == 0x36000000u) by = (int64_t)((uint64_t)(insn >> 5) << 50) >> 48;                                  // tbz
+    else return 0;
+    return v + (uint64_t)by;
+}
+
+// The calls in `c` that are served, and those whose number is only known when they are made
+static int a64_find_sites(const struct exe_code *c, struct exe_site **sites, int *n, int *cap) {
+    enum { MAYBE = -2, EXE_A64_CANCEL_FUNCTION = -3 };  // MAYBE: only a branch to it says that it is code
+    const unsigned char *code = c->bytes;
+    size_t size = (size_t)c->size & ~(size_t)3, cancel = (A64_CANCEL_WORDS - 1) * 4;
+    int first = *n, branched = 0;
+    for (size_t at = 0; at < size; at += 4) {
+        if (rd32(code + at) != A64_SVC) continue;
+        struct exe_site site = { MAYBE, -1, c->off + at, c->v + at, 4, c->v + at, 0, 0 };
+        if (at >= cancel && a64_cancel_function(code + at - cancel)) {
+            site.kind = EXE_A64_CANCEL_FUNCTION;
+            site.svc -= cancel;
+            site.ask = a64_cancel_function(code + at - cancel);
+        }
+        for (size_t k = 1; site.kind == MAYBE && k <= DDNATV_STATIC_WINDOW && k * 4 <= at; k++) {
+            uint32_t insn = rd32(code + at - 4 * k);
+            if ((insn & 0x7fe0001fu) == 0x52800008u) {
+                uint32_t nr = (insn >> 5) & 0xffff;
+                site.kind = nr == 220 ? EXE_A64_CLONE : a64_served(nr) ? EXE_A64 : -1;
+            } else if (a64_loads_x8(insn)) {
+                site.kind = EXE_A64_ASK;
+            } else if (a64_ends_syscall_window(insn)) {
+                break;
+            }
+        }
+        if (site.kind == -1) continue;
+        branched += site.kind < 0;
+        if (exe_add_site(sites, n, cap, &site) != 0) return -1;
+    }
+    int found = *n;
+    for (size_t at = 0; branched && at < size; at += 4) {
+        uint32_t insn = rd32(code + at);
+        uint64_t target = a64_branch_target(insn, c->v + at);
+        for (int i = first; target && i < found; i++) {
+            struct exe_site *to = &(*sites)[i];
+            if (to->kind == MAYBE && to->svc == target) to->kind = EXE_A64_ASK;
+            // b or bl, to its first instruction or a "bti c" before it
+            if (to->kind != EXE_A64_CANCEL_FUNCTION || (insn & 0x7c000000u) != 0x14000000u ||
+                (to->svc != target && (to->svc - 4 != target || target < c->v || rd32(code + (target - c->v)) != 0xd503245fu)))
+                continue;
+            struct exe_site site = { EXE_A64_CANCEL, -1, c->off + at, c->v + at, 4, target, to->ask, 0 };
+            if (exe_add_site(sites, n, cap, &site) != 0) return -1;
+        }
+    }
+    int kept = first;
+    for (int i = first; i < *n; i++)
+        if ((*sites)[i].kind >= 0) (*sites)[kept++] = (*sites)[i];
+    *n = kept;
+    return 0;
+}
+
+// The calls in `c` that go to the added code: -1 when memory runs out
 static int exe_find_sites(const struct exe_code *c, int arm, struct exe_site **sites, int *n, int *cap) {
     const unsigned char *code = c->bytes;
     size_t size = (size_t)c->size;
     if (!arm) {
-        // "mov w8/x8, #78" and its "svc #0", as a64_patch_seccomp_syscalls finds the blocked ones
-        for (size_t pos = 0; pos + 4 <= size; pos += 4) {
-            uint32_t insn = rd32(code + pos);
-            if ((insn & 0x7fe0001fu) != 0x52800008u || !exe_readlink_nr((insn >> 5) & 0xffff, 0)) continue;
-            for (size_t s = pos + 4, k = 0; s + 4 <= size && k < DDNATV_STATIC_WINDOW; s += 4, k++) {
-                uint32_t next = rd32(code + s);
-                if (next == 0xd4000001u) {
-                    struct exe_site site = { EXE_A64, -1, c->off + s, c->v + s, 4, 0, 0 };
-                    if (exe_add_site(sites, n, cap, &site) != 0) return -1;
-                    break;
-                }
-                if (a64_ends_syscall_window(next)) break;
-            }
-        }
-        return 0;
+        return a64_find_sites(c, sites, n, cap);
     }
     // ARM code: "mov r7, #nr" and its "svc #0"
     for (size_t pos = 0; pos + 4 <= size; pos += 4) {
         int rd;
         uint32_t imm;
-        if (!a32_mov_imm(rd32(code + pos), &rd, &imm) || rd != 7 || !exe_readlink_nr(imm, 1)) continue;
+        if (!a32_mov_imm(rd32(code + pos), &rd, &imm) || rd != 7 || !exe_readlink_nr(imm)) continue;
         for (size_t s = pos + 4, k = 0; s + 4 <= size && k < DDNATV_STATIC_WINDOW; s += 4, k++) {
             uint32_t next = rd32(code + s);
             if (next == 0xef000000u) {
@@ -984,7 +1137,7 @@ static int exe_find_sites(const struct exe_code *c, int arm, struct exe_site **s
         int rd;
         uint32_t imm;
         int len = t32_mov_imm(code + pos, size - pos, &rd, &imm);
-        if (len && (rd == 7 || rd == 12) && exe_readlink_nr(imm, 1)) {
+        if (len && (rd == 7 || rd == 12) && exe_readlink_nr(imm)) {
             // Thumb glibc: "mov ip, #nr" and "bl __libc_do_syscall"; else "mov r7, #nr" and its svc
             size_t at = pos, prev = pos;
             for (int k = 0; k < DDNATV_STATIC_WINDOW && at + 2 <= size; k++) {
@@ -1025,7 +1178,7 @@ static int exe_find_sites(const struct exe_code *c, int arm, struct exe_site **s
             uint32_t value;
             if (pos >= 2 && t32_mov_imm(code + pos - 2, 2, &r, &value) == 2 && r == ry) known = 1;
             else if (pos >= 4 && t32_mov_imm(code + pos - 4, 4, &r, &value) == 4 && r == ry) known = 1;
-            if (!known || exe_readlink_nr(value, 1)) {
+            if (!known || exe_readlink_nr(value)) {
                 struct exe_site site = { EXE_T_RANGE, -1, c->off + pos + 2, c->v + pos + 2, 4, c->v + pos + 4, 0 };
                 if (exe_add_site(sites, n, cap, &site) != 0) return -1;
             }
@@ -1099,18 +1252,34 @@ static void exe_ph_write(unsigned char *e, int is64, const struct exe_ph *p) {
     }
 }
 
-// Sends the readlink calls of the static program in `wfd` (a copy, at `copy` as the kernel names it) to
-// the code above, which answers the link to the copy from the link `link`: 1 when done, 0 when it makes
-// none, -1 on a failure to write, -2 when the code cannot be put where its calls reach it (the copy then
-// runs with its own path). With no `copy` nothing is written: 1 when it makes any.
+// The way from a thunk to the code, which may be out of a branch's reach: its last eight bytes hold how far
+static const uint32_t a64_relay[] = {
+    0xa9be47f0u,  // stp x16, x17, [sp, #-32]!
+    0xf9000bfeu,  // str x30, [sp, #16]
+    0x10000110u,  // adr x16, the distance
+    0xf9400211u,  // ldr x17, [x16]
+    0x8b110210u,  // add x16, x16, x17
+    0xd63f0200u,  // blr x16
+    0xf9400bfeu,  // ldr x30, [sp, #16]
+    0xa8c247f0u,  // ldp x16, x17, [sp], #32
+    0xd65f03c0u,  // ret
+    0xd503201fu,  // nop
+    0, 0,
+};
+#define A64_RELAY_DISTANCE (sizeof(a64_relay) - 8)
+
+// Sends the calls of the static program in `wfd` (a copy, at `copy` as the kernel names it) that the code
+// above serves to it; the program's own path is the target of the link `link`: 1 when done, 0 when it makes
+// none, -1 on a failure to write, -2 when some cannot reach the code (they are then made as they were). With
+// no `copy` nothing is written: 1 when it makes any.
 //
 // The code goes in a segment after everything the program maps, its offset in the file as far from the
-// first segment's as its address is; for calls that do not reach that far, in the free addresses
+// first segment's as its address is; for calls that do not reach that far, a relay goes in the free addresses
 // between the program's segments (as many pages as it needs, at the device's page size). Never below the
 // first segment: kernels before 5.18 count the program header table's address (AT_PHDR) from it. One new
 // segment takes the entry of a PT_NOTE; with more, or no note, the table goes into the first of them, at
-// the address the kernel gives the program for it.
-static int redirect_own_path(int wfd, const char *copy, const char *link) {
+// the address the kernel gives the program for it. AArch64 code has its writable memory in a segment after it.
+static int redirect_static_calls(int wfd, const char *copy, const char *link) {
     unsigned char eh[64];
     struct stat st;
     if (fstat(wfd, &st) != 0 || pread(wfd, eh, 64, 0) != 64 || memcmp(eh, "\x7f" "ELF", 4) != 0 || eh[5] != 1) return 0;
@@ -1161,12 +1330,12 @@ static int redirect_own_path(int wfd, const char *copy, const char *link) {
         goto out;
     }
 
-    size_t stub = arm ? sizeof(a32_exe_stub) : sizeof(own_path_code);
+    size_t stub = arm ? sizeof(a32_exe_stub) : sizeof(a64_relay);
     size_t word = is64 ? 8 : 4, copy_len = strlen(copy), link_len = strlen(link);
-    size_t head = is64 ? word : 2 * word, data = head + copy_len + 1 + link_len + 1;
+    size_t head = is64 ? word : 2 * word, names = head + copy_len + 1 + link_len + 1, data = arm ? names : 0;
     uint64_t thunks = 0;
     for (int i = 0; i < nsites; i++) thunks += exe_thunk_size(&sites[i]);
-    uint64_t table_max = (uint64_t)(phnum + EXE_MAX_REGIONS) * phent;
+    uint64_t table_max = (uint64_t)(phnum + EXE_MAX_REGIONS + 1) * phent;
     uint64_t bound = (((table_max + 15) & ~15ull) + stub + data + 16 + thunks + 15) & ~15ull;
     uint64_t page = (uint64_t)sysconf(_SC_PAGESIZE);
     if (page < 4096 || (page & (page - 1))) page = 4096;
@@ -1187,7 +1356,7 @@ static int redirect_own_path(int wfd, const char *copy, const char *link) {
     }
 
     // each call to the first region its thunk reaches from anywhere in it
-    unsigned char scratch_site[8], scratch_thunk[32];
+    unsigned char scratch_site[8], scratch_thunk[EXE_THUNK_MAX];
     int skipped = 0;
     for (int i = 0; i < nsites; i++) {
         const struct exe_code *c = NULL;
@@ -1204,17 +1373,18 @@ static int redirect_own_path(int wfd, const char *copy, const char *link) {
     int added = 0;
     for (int r = 0; r < nregions; r++) added += regions[r].used;
     if (added == 0) { result = -2; goto out; }
-    int moved = note < 0 || added > 1;
+    int moved = !arm || note < 0 || added > 1;
     if (moved && !regions[0].used) {
         regions[0].used = 1;
         added++;
     }
+    if (!arm) added++;  // the writable memory
     regions[0].table = moved;
     int entries = phnum - (moved ? 0 : 1) + added;
     size_t table_size = (size_t)entries * phent;
 
     // the layout: [table] code data thunks; offsets after the program's file, the first region's first
-    uint64_t file_end = (uint64_t)st.st_size;
+    uint64_t file_end = (uint64_t)st.st_size, code_at = 0, state_v = 0;
     uint64_t stub_at[EXE_MAX_REGIONS], thunk_at[EXE_MAX_REGIONS];
     for (int r = 0; r < nregions; r++) {
         if (!regions[r].used) continue;
@@ -1224,7 +1394,14 @@ static int redirect_own_path(int wfd, const char *copy, const char *link) {
         regions[r].size = thunk_at[r];
         for (int i = 0; i < nsites; i++)
             if (sites[i].region == r) regions[r].size += exe_thunk_size(&sites[i]);
-        if (r == 0) file_end = regions[0].off + regions[0].size;
+        if (r == 0 && !arm) {
+            code_at = (regions[0].size + 63) & ~63ull;
+            regions[0].size = code_at + sizeof(static_blob) + names;
+            state_v = (regions[0].v + regions[0].size + EXE_SEG_ALIGN - 1) & ~(EXE_SEG_ALIGN - 1);
+            file_end = state_v - bias + GOSYS_STATE_SIZE;
+        } else if (r == 0) {
+            file_end = regions[0].off + regions[0].size;
+        }
     }
     for (int r = 1; r < nregions; r++) {
         if (!regions[r].used) continue;
@@ -1239,17 +1416,29 @@ static int redirect_own_path(int wfd, const char *copy, const char *link) {
         unsigned char *d = seg + stub_at[r] + stub;
         if (arm) {
             for (size_t k = 0; k < sizeof(a32_exe_stub) / 4; k++) wr32(seg + stub_at[r] + k * 4, a32_exe_stub[k]);
-        } else {
-            memcpy(seg + stub_at[r], own_path_code, stub);
-        }
-        if (is64) {
-            wr64(d, copy_len);
-        } else {
             wr32(d, (uint32_t)copy_len);
             wr32(d + 4, (uint32_t)((copy_len + 11 + 15) & ~15ull));
+        } else {
+            for (size_t k = 0; k < sizeof(a64_relay) / 4; k++) wr32(seg + stub_at[r] + k * 4, a64_relay[k]);
+            uint64_t distance = stub_at[r] + A64_RELAY_DISTANCE;
+            wr64(seg + distance, regions[0].v + code_at + STATIC_ENTRY_OFF - (regions[r].v + distance));
+            d = NULL;
         }
-        memcpy(d + head, copy, copy_len + 1);
-        memcpy(d + head + copy_len + 1, link, link_len + 1);
+        if (!arm && r == 0) {
+            struct gosys_hdr h;
+            memcpy(&h, static_blob, sizeof(h));
+            // without a root it maps nothing
+            if (!go_disabled() && go_make_header(&h) != 0) h.root_len = 0;
+            h.scratch_rel = (int64_t)(state_v - (regions[0].v + code_at));
+            memcpy(seg + code_at, static_blob, sizeof(static_blob));
+            memcpy(seg + code_at, &h, sizeof(h));
+            d = seg + code_at + sizeof(static_blob);
+            wr64(d, copy_len);
+        }
+        if (d) {
+            memcpy(d + head, copy, copy_len + 1);
+            memcpy(d + head + copy_len + 1, link, link_len + 1);
+        }
         uint64_t t = thunk_at[r];
         for (int i = 0; i < nsites; i++) {
             if (sites[i].region != r) continue;
@@ -1270,13 +1459,16 @@ static int redirect_own_path(int wfd, const char *copy, const char *link) {
     for (int r = 1; r < nregions; r++)
         if (regions[r].used) order[norder++] = r;
     if (regions[0].used) order[norder++] = 0;
-    unsigned char table[(64 + EXE_MAX_REGIONS) * 56];
+    unsigned char table[(64 + EXE_MAX_REGIONS + 1) * 56];
     int k = 0, o = 0;
     for (int i = 0; i <= phnum; i++) {
         for (; o < norder && (i == phnum || (ph[i].type == 1 && regions[order[o]].v < ph[i].vaddr)); o++) {
             const struct exe_region *g = &regions[order[o]];
             struct exe_ph add = { 1, 5 /* PF_R | PF_X */, g->off, g->v, g->v, g->size, g->size, order[o] == 0 ? EXE_SEG_ALIGN : page };
             exe_ph_write(table + (size_t)k++ * phent, is64, &add);
+            if (order[o] != 0 || arm) continue;
+            struct exe_ph state = { 1, 6 /* PF_R | PF_W */, state_v - bias, state_v, state_v, GOSYS_STATE_SIZE, GOSYS_STATE_SIZE, EXE_SEG_ALIGN };
+            exe_ph_write(table + (size_t)k++ * phent, is64, &state);
         }
         if (i == phnum) break;
         if (i == note && !moved) continue;
@@ -1294,6 +1486,7 @@ static int redirect_own_path(int wfd, const char *copy, const char *link) {
     int ok = 1;
     for (int r = 0; ok && r < nregions; r++)
         if (regions[r].used) ok = pwrite(wfd, segs[r], (size_t)regions[r].size, (off_t)regions[r].off) == (ssize_t)regions[r].size;
+    if (ok && !arm && fstat(wfd, &st) == 0 && (uint64_t)st.st_size < file_end) ok = ftruncate(wfd, (off_t)file_end) == 0;
     if (ok && moved) {
         unsigned char w[8];
         if (is64) wr64(w, regions[0].off);
@@ -1403,8 +1596,7 @@ static const char *prepare_static_program_ex(const char *path, int go_only, char
     struct ddnatv_phdr ph[64];
     uint16_t machine = 0;
     int n = read_elf_phdrs(fd, &machine, ph, 64);
-    // ld.so is told the program's path by the hook
-    int loaded = !go_only && !exec_directly(path) && !is_ld_linux(path);
+    int loaded = !go_only && !exec_directly(path);
     program_cache_key(path, &st, go_only, loaded, name, sizeof(name));
     if (snprintf(out, size, "%s/%s", dir, name) >= (int)size || snprintf(none, sizeof(none), "%s.none", out) >= (int)sizeof(none)) {
         close(fd);
@@ -1432,7 +1624,7 @@ static const char *prepare_static_program_ex(const char *path, int go_only, char
     if (!go && !go_only && n >= 0 && (machine == EM_AARCH64 || machine == EM_ARM))
         wanted = patch_static_code(fd, -1, ph, n, &st, machine) > 0;
 #ifdef DDNATV_HAVE_OWN_PATH
-    if (!wanted && !go && loaded && n >= 0 && machine == EM_AARCH64) wanted = redirect_own_path(fd, NULL, NULL) == 1;
+    if (!wanted && !go && !go_only && !is_ld_linux(path) && n >= 0 && machine == EM_AARCH64) wanted = redirect_static_calls(fd, NULL, NULL) == 1;
 #endif
     if (!wanted) {
         int kept = program_unchanged(fd, &st) && program_cache_write_source(none, path) == 0;
@@ -1464,10 +1656,10 @@ static const char *prepare_static_program_ex(const char *path, int go_only, char
 #endif
         if (ok && !go) ok = patch_static_code(fd, wfd, ph, n, &st, machine) >= 0;
 #ifdef DDNATV_HAVE_OWN_PATH
-        // the link the copy's own path is read from: the program's path. -2, code its calls cannot reach:
-        // the copy runs, and shows its own path
+        // the link the copy's own path is read from: the program's path. -2: the copy runs with the calls
+        // that do not reach the code as they were
         if (ok && !go) ok = own_path_link(dir, name, path, link, sizeof(link), real, sizeof(real)) == 0 &&
-                            redirect_own_path(wfd, real, link) != -1;
+                            (is_ld_linux(path) || redirect_static_calls(wfd, real, link) != -1);
 #endif
         ok = ok && served && fchmod(wfd, (st.st_mode & 0755) | 0700) == 0;
     }

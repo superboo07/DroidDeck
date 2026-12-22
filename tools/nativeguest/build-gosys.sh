@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the code the native userland adds to static Go programs (gosys/gosys.c) and to copies of other
-# static programs (gosys/ownpath.c) into the C header the hook includes (gosys/gosys_blob.h, not kept in the repository; build.sh makes it each time).
+# static programs (gosys/static.c) into the C header the hook includes (gosys/gosys_blob.h, not kept in the repository; build.sh makes it each time).
 #
 # The code is AArch64 whatever the machine this runs on: it is compiled freestanding with an
 # aarch64 cross compiler (gcc-aarch64-linux-gnu: the one that builds the hook; or clang with lld).
@@ -62,7 +62,7 @@ build_blob() {
   done
 }
 build_blob gosys ".hdr .thunks .text .rodata .trailer"
-build_blob ownpath ".text .rodata"
+build_blob static ".hdr .text .rodata"
 
 size=$(stat -c %s "$tmp/gosys.bin")
 entry=$("${NM[@]}" "$tmp/gosys.elf" | awk '$3 == "cxgo_entry" {print $1}')
@@ -71,6 +71,8 @@ if [ -z "$entry" ] || [ -z "$thunks" ]; then
   echo "build-gosys.sh: cxgo_entry or g_thunks not found" >&2
   exit 1
 fi
+static_entry=$("${NM[@]}" "$tmp/static.elf" | awk '$3 == "static_entry" {print $1}')
+[ -n "$static_entry" ] || { echo "build-gosys.sh: static_entry not found" >&2; exit 1; }
 [ "$(head -c 8 "$tmp/gosys.bin")" = "CXGOSYS1" ] || { echo "build-gosys.sh: the header is not first" >&2; exit 1; }
 [ "$(tail -c 64 "$tmp/gosys.bin" | head -c 8)" = "CXGOEND1" ] || { echo "build-gosys.sh: the trailer is not last" >&2; exit 1; }
 
@@ -82,8 +84,9 @@ fi
   echo "static const unsigned char gosys_blob[GOSYS_BLOB_SIZE] = {"
   od -An -v -tx1 "$tmp/gosys.bin" | sed -e 's/^ *//' -e 's/ /, 0x/g' -e 's/^/0x/' -e 's/$/,/'
   echo "};"
-  echo "static const unsigned char own_path_code[] __attribute__((aligned(16))) = {"
-  od -An -v -tx1 "$tmp/ownpath.bin" | sed -e 's/^ *//' -e 's/ /, 0x/g' -e 's/^/0x/' -e 's/$/,/'
+  echo "#define STATIC_ENTRY_OFF 0x$static_entry"
+  echo "static const unsigned char static_blob[] __attribute__((aligned(16))) = {"
+  od -An -v -tx1 "$tmp/static.bin" | sed -e 's/^ *//' -e 's/ /, 0x/g' -e 's/^/0x/' -e 's/$/,/'
   echo "};"
 } > "$out.tmp"
 mv "$out.tmp" "$out"
