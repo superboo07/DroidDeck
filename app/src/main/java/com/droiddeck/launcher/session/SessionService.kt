@@ -2593,8 +2593,9 @@ class SessionService : Service() {
                 }
                 if (path != null && path.startsWith("appimage-denied-") && path.endsWith(".notice")) {
                     val notice = File(dir, path)
-                    val image = runCatching { notice.readText().trim() }.getOrNull() ?: return
+                    val image = deniedAppImage(notice)
                     notice.delete()
+                    if (image == null) return
                     val name = image.substringAfterLast('/').ifEmpty { image }
                     mainHandler.post { Toast.makeText(this@SessionService, getString(R.string.appimage_not_executable, name), Toast.LENGTH_LONG).show() }
                     return
@@ -3484,6 +3485,10 @@ class SessionService : Service() {
          */
         internal fun desktopAnswerId(fields: Map<String, String>): String? =
             (fields["request"] ?: fields["id"])?.takeIf { it.matches(Regex("[0-9a-f]{16}")) }
+
+        /** The image a notice of the preload is about: where its link leads. Nothing is opened, which could wait. */
+        internal fun deniedAppImage(notice: File): String? =
+            runCatching { java.nio.file.Files.readSymbolicLink(notice.toPath()).toString() }.getOrNull()?.takeIf { it.isNotEmpty() }
 
         private const val MIC_RELEASE_TIMEOUT_MS = 5_000L
         private const val OUTPUT_RELEASE_TIMEOUT_MS = 2_000L
