@@ -3438,7 +3438,6 @@
     <string name="storage_default_title">Storan lalai</string>
     <string name="storage_default_hint">Pemasangan kedai baharu pergi ke lokasi yang dipilih. Permainan sedia ada kekal di tempatnya. Pustaka Steam mengekalkan tetapan sendiri.</string>
     <string name="storage_shared_mount">Storan telefon dalam Linux</string>
-    <string name="storage_shared_mount_hint">Melekapkan storan dalaman telefon anda di /root/Storage. Apabila dimatikan, hanya folder permainan yang anda tambah dari situ dilekapkan. Kad SD tidak terjejas. Berkuat kuasa pada sesi seterusnya.</string>
     <string name="storage_proton_card">Kekalkan Proton pada kad SD</string>
     <string name="storage_proton_card_hint">Mengalihkan fail Windows DroidDeck-Proton ke kad, kira-kira 1.7 GB setiap versi. Permainan bermula beberapa saat lebih perlahan dan memerlukan kad dimasukkan.</string>
     <string name="storage_proton_card_moving">Mengalih Proton… %1$d%%</string>
@@ -5188,4 +5187,23 @@
         <item quantity="one">Pemasangan ini boleh membuang %d keadaan disimpan. Untuk mengekalkan kemajuan anda, batal, muat keadaan tersebut dan simpan dalam permainan. Simpanan dalam permainan biasa tidak terjejas.</item>
         <item quantity="other">Pemasangan ini boleh membuang %d keadaan disimpan. Untuk mengekalkan kemajuan anda, batal, muat setiap keadaan dan simpan dalam permainan. Simpanan dalam permainan biasa tidak terjejas.</item>
     </plurals>
+    <string name="storage_access_title">Apa yang Linux boleh lihat</string>
+    <string name="storage_access_none">Tiada</string>
+    <string name="storage_access_folders">Dipilih</string>
+    <string name="storage_access_all">Semua</string>
+    <string name="storage_access_none_hint">Program Linux tidak boleh membuka apa-apa dalam storan telefon.</string>
+    <string name="storage_access_folders_hint">Hanya folder ini muncul dalam Linux, pada laluan yang sama seperti dalam Android.</string>
+    <string name="storage_access_all_hint">Linux melihat semua storan telefon di /sdcard dan /root/Storage.</string>
+    <string name="storage_access_not_enforced">Tidak dikuatkuasakan</string>
+    <string name="storage_access_not_enforced_hint">Akses semua fail masih dihidupkan, jadi program yang memintas DroidDeck masih boleh mencapai semuanya.</string>
+    <string name="storage_access_turn_off">Matikan dalam Android</string>
+    <string name="storage_access_needs_all">Memerlukan akses semua fail</string>
+    <string name="storage_access_needs_all_hint">Android belum memberi DroidDeck akses kepada semua fail.</string>
+    <string name="storage_access_allow">Benarkan dalam Android</string>
+    <string name="storage_access_android">Akses semua fail Android</string>
+    <string name="storage_access_android_on">Hidup</string>
+    <string name="storage_access_android_off">Mati</string>
+    <string name="storage_access_footer">Tidak menjejaskan pustaka permainan kad SD. Perubahan berkuat kuasa pada sesi seterusnya.</string>
+    <string name="storage_folder_unsupported">Folder itu tidak boleh dikongsi dengan Linux. Pilih folder dalam storan telefon atau kad SD.</string>
+    <string name="storage_phone_folder_add">Tambah folder</string>
 </resources>

@@ -3468,7 +3468,6 @@
     <string name="storage_default_title">Standaardopslag</string>
     <string name="storage_default_hint">Nieuwe winkelinstallaties gaan naar de gekozen locatie. Bestaande games blijven waar ze zijn. Steam-bibliotheken houden hun eigen instelling.</string>
     <string name="storage_shared_mount">Telefoonopslag in Linux</string>
-    <string name="storage_shared_mount_hint">Koppelt de interne opslag van je telefoon aan /root/Storage. Als dit uit staat, worden alleen gamemappen gekoppeld die je daaruit hebt toegevoegd. SD-kaarten veranderen niet. Geldt vanaf de volgende sessie.</string>
     <string name="storage_proton_card">Proton op de SD-kaart houden</string>
     <string name="storage_proton_card_hint">Verplaatst de Windows-bestanden van DroidDeck-Proton naar de kaart, ongeveer 1,7 GB per versie. Games starten enkele seconden trager en de kaart moet erin zitten.</string>
     <string name="storage_proton_card_moving">Proton verplaatsen… %1$d%%</string>
@@ -5219,4 +5218,23 @@
         <item quantity="one">Deze installatie kan %d opgeslagen status wissen. Annuleer om je voortgang te behouden, laad de status en sla in het spel op. Gewone opgeslagen spellen worden niet beïnvloed.</item>
         <item quantity="other">Deze installatie kan %d opgeslagen statussen wissen. Annuleer om je voortgang te behouden, laad elke status en sla in het spel op. Gewone opgeslagen spellen worden niet beïnvloed.</item>
     </plurals>
+    <string name="storage_access_title">Wat Linux kan zien</string>
+    <string name="storage_access_none">Niets</string>
+    <string name="storage_access_folders">Gekozen</string>
+    <string name="storage_access_all">Alles</string>
+    <string name="storage_access_none_hint">Linux-programma\'s kunnen niets openen in de opslag van je telefoon.</string>
+    <string name="storage_access_folders_hint">Alleen deze mappen verschijnen in Linux, op dezelfde paden als in Android.</string>
+    <string name="storage_access_all_hint">Linux ziet alle opslag van je telefoon in /sdcard en /root/Storage.</string>
+    <string name="storage_access_not_enforced">Niet afgedwongen</string>
+    <string name="storage_access_not_enforced_hint">Toegang tot alle bestanden staat nog aan, dus een programma dat DroidDeck omzeilt kan nog steeds overal bij.</string>
+    <string name="storage_access_turn_off">Uitzetten in Android</string>
+    <string name="storage_access_needs_all">Heeft toegang tot alle bestanden nodig</string>
+    <string name="storage_access_needs_all_hint">Android heeft DroidDeck geen toegang tot alle bestanden gegeven.</string>
+    <string name="storage_access_allow">Toestaan in Android</string>
+    <string name="storage_access_android">Toegang tot alle bestanden van Android</string>
+    <string name="storage_access_android_on">Aan</string>
+    <string name="storage_access_android_off">Uit</string>
+    <string name="storage_access_footer">Geldt niet voor de gamebibliotheek op de SD-kaart. Wijzigingen gelden vanaf de volgende sessie.</string>
+    <string name="storage_folder_unsupported">Die map kan niet met Linux worden gedeeld. Kies een map in de telefoonopslag of op de SD-kaart.</string>
+    <string name="storage_phone_folder_add">Map toevoegen</string>
 </resources>

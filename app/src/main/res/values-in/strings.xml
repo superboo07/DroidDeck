@@ -3439,7 +3439,6 @@
     <string name="storage_default_title">Penyimpanan default</string>
     <string name="storage_default_hint">Instalasi toko baru akan disimpan di lokasi yang dipilih. Game yang sudah ada tetap di lokasinya. Library Steam memakai pengaturannya sendiri.</string>
     <string name="storage_shared_mount">Penyimpanan ponsel di Linux</string>
-    <string name="storage_shared_mount_hint">Memasang penyimpanan internal ponsel Anda di /root/Storage. Jika nonaktif, hanya folder game yang Anda tambahkan dari sana yang dipasang. Kartu SD tidak terpengaruh. Berlaku pada sesi berikutnya.</string>
     <string name="storage_proton_card">Simpan Proton di kartu SD</string>
     <string name="storage_proton_card_hint">Memindahkan file Windows DroidDeck-Proton ke kartu, sekitar 1,7 GB per versi. Game membutuhkan waktu beberapa detik lebih lama untuk mulai dan kartu harus terpasang.</string>
     <string name="storage_proton_card_moving">Memindahkan Proton… %1$d%%</string>
@@ -5189,4 +5188,23 @@
         <item quantity="one">Instalasi ini dapat membuang %d status tersimpan. Untuk mempertahankan progres, batalkan, muat status, lalu simpan di dalam game. Simpanan dalam game biasa tidak terpengaruh.</item>
         <item quantity="other">Instalasi ini dapat membuang %d status tersimpan. Untuk mempertahankan progres, batalkan, muat setiap status, lalu simpan di dalam game. Simpanan dalam game biasa tidak terpengaruh.</item>
     </plurals>
+    <string name="storage_access_title">Yang bisa dilihat Linux</string>
+    <string name="storage_access_none">Tidak ada</string>
+    <string name="storage_access_folders">Dipilih</string>
+    <string name="storage_access_all">Semua</string>
+    <string name="storage_access_none_hint">Program Linux tidak bisa membuka apa pun di penyimpanan ponsel.</string>
+    <string name="storage_access_folders_hint">Hanya folder ini yang muncul di Linux, di jalur yang sama seperti di Android.</string>
+    <string name="storage_access_all_hint">Linux melihat seluruh penyimpanan ponsel di /sdcard dan /root/Storage.</string>
+    <string name="storage_access_not_enforced">Tidak dipaksakan</string>
+    <string name="storage_access_not_enforced_hint">Akses semua file masih aktif, jadi program yang melewati DroidDeck tetap bisa menjangkau semuanya.</string>
+    <string name="storage_access_turn_off">Nonaktifkan di Android</string>
+    <string name="storage_access_needs_all">Perlu akses semua file</string>
+    <string name="storage_access_needs_all_hint">Android belum memberi DroidDeck akses ke semua file.</string>
+    <string name="storage_access_allow">Izinkan di Android</string>
+    <string name="storage_access_android">Akses semua file Android</string>
+    <string name="storage_access_android_on">Aktif</string>
+    <string name="storage_access_android_off">Nonaktif</string>
+    <string name="storage_access_footer">Tidak memengaruhi pustaka game di kartu SD. Perubahan berlaku pada sesi berikutnya.</string>
+    <string name="storage_folder_unsupported">Folder itu tidak bisa dibagikan ke Linux. Pilih folder di penyimpanan ponsel atau kartu SD.</string>
+    <string name="storage_phone_folder_add">Tambah folder</string>
 </resources>

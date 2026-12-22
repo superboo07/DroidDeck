@@ -1,34 +1,42 @@
 #!/bin/bash
-free_name() {
-  local dir=$1 name=$2 base ext n=2
-  [ -e "$dir/$name" ] || { echo "$name"; return; }
-  base=${name%.*} ext=
-  [ "$base" != "$name" ] && [ -n "$base" ] && ext=.${name##*.} || base=$name
-  while [ -e "$dir/$base ($n)$ext" ]; do n=$((n + 1)); done
-  echo "$base ($n)$ext"
+identity() { stat -c %d:%i:%y -- "$1" 2>/dev/null; }
+# Removes link $1 if it is still the one with identity $2. What another program put there meanwhile is put back.
+drop_link() {
+  local aside
+  aside=$(mktemp -d "$HOME/.droiddeck-link.XXXXXX") || return
+  if mv -T -- "$1" "$aside/link"; then
+    if [ -L "$aside/link" ] && [ "$(identity "$aside/link")" = "$2" ]; then
+      rm -f -- "$aside/link"
+    else
+      mv -nT -- "$aside/link" "$1"
+      if [ -e "$aside/link" ] || [ -L "$aside/link" ]; then
+        mv -nT -- "$aside/link" "$1-${aside##*.}"
+      fi
+    fi
+  fi
+  rmdir -- "$aside"
 }
 share() {
-  local android=$HOME/Storage/$1 link=$HOME/$2 f
-  [ -d "$android" ] && [ -w "$android" ] || return 0
+  local android=$HOME/Storage/$1 link=$HOME/$2 seen
+  seen=$(identity "$link")
+  if [ ! -d "$android" ] || [ ! -w "$android" ]; then
+    unshare "$2"
+    return
+  fi
   [ "$(readlink "$link" 2>/dev/null)" = "$android" ] && [ -d "$link/." ] && return 0
   if [ -L "$link" ]; then
-    rm -f "$link"
-  elif [ -d "$link" ]; then
-    shopt -s dotglob nullglob
-    for f in "$link"/*; do
-      mv -n -- "$f" "$android/$(free_name "$android" "${f##*/}")" || return 1
-    done
-    shopt -u dotglob nullglob
-    rmdir "$link" 2>/dev/null || mv "$link" "$link.old.$$" || return 1
+    drop_link "$link" "$seen" || return
   elif [ -e "$link" ]; then
-    mv "$link" "$link.old.$$" || return 1
+    # Files already in Linux's folder stay there, and are not put on the phone: it is linked only when empty.
+    [ -d "$link" ] && rmdir -- "$link" 2>/dev/null || return 0
   fi
-  ln -s "$android" "$link"
+  ln -sT -- "$android" "$link"
 }
 # Without the phone's storage, a link made by an earlier session would still show it: a native session
 # stores the target as Android's own path, which it reaches whether or not the storage is mounted.
 unshare() {
-  local link=$HOME/$1 target
+  local link=$HOME/$1 target seen
+  seen=$(identity "$link")
   if [ -L "$link" ]; then
     target=$(readlink "$link")
     case $target in
@@ -36,9 +44,9 @@ unshare() {
       /storage/emulated|/storage/emulated/*|/storage/self|/storage/self/*|/mnt/user/*/emulated/*) ;;
       *) return 0 ;;
     esac
-    rm -f "$link" || return 1
+    drop_link "$link" "$seen" || return 1
   fi
-  [ -e "$link" ] || mkdir "$link"
+  [ -e "$link" ] || mkdir -p -- "$link"
 }
 status=0
 if [ "${DD_SHARED_STORAGE:-1}" = 0 ]; then

@@ -3468,7 +3468,6 @@
     <string name="storage_default_title">Προεπιλεγμένος αποθηκευτικός χώρος</string>
     <string name="storage_default_hint">Οι νέες εγκαταστάσεις από καταστήματα πηγαίνουν στην επιλεγμένη τοποθεσία. Τα υπάρχοντα παιχνίδια μένουν όπου είναι. Οι βιβλιοθήκες Steam διατηρούν τη δική τους ρύθμιση.</string>
     <string name="storage_shared_mount">Αποθηκευτικός χώρος τηλεφώνου στο Linux</string>
-    <string name="storage_shared_mount_hint">Προσαρτά τον εσωτερικό χώρο αποθήκευσης του τηλεφώνου σας στο /root/Storage. Όταν είναι απενεργοποιημένο, προσαρτώνται μόνο οι φάκελοι παιχνιδιών που προσθέσατε από αυτόν. Οι κάρτες SD δεν επηρεάζονται. Ισχύει από την επόμενη συνεδρία.</string>
     <string name="storage_proton_card">Διατήρηση του Proton στην κάρτα SD</string>
     <string name="storage_proton_card_hint">Μετακινεί τα αρχεία των Windows του DroidDeck-Proton στην κάρτα, περίπου 1,7 GB ανά έκδοση. Τα παιχνίδια ξεκινούν λίγα δευτερόλεπτα πιο αργά και χρειάζονται την κάρτα τοποθετημένη.</string>
     <string name="storage_proton_card_moving">Μετακίνηση του Proton… %1$d%%</string>
@@ -5219,4 +5218,23 @@
         <item quantity="one">Η εγκατάσταση αυτή μπορεί να διαγράψει %d αποθηκευμένη κατάσταση. Για να διατηρήσετε την πρόοδό σας, ακυρώστε, φορτώστε την κατάσταση και αποθηκεύστε στο παιχνίδι. Οι κανονικές αποθηκεύσεις στο παιχνίδι δεν επηρεάζονται.</item>
         <item quantity="other">Η εγκατάσταση αυτή μπορεί να διαγράψει %d αποθηκευμένες καταστάσεις. Για να διατηρήσετε την πρόοδό σας, ακυρώστε, φορτώστε κάθε κατάσταση και αποθηκεύστε στο παιχνίδι. Οι κανονικές αποθηκεύσεις στο παιχνίδι δεν επηρεάζονται.</item>
     </plurals>
+    <string name="storage_access_title">Τι βλέπει το Linux</string>
+    <string name="storage_access_none">Τίποτα</string>
+    <string name="storage_access_folders">Επιλεγμένοι</string>
+    <string name="storage_access_all">Όλα</string>
+    <string name="storage_access_none_hint">Τα προγράμματα Linux δεν μπορούν να ανοίξουν τίποτα στον χώρο αποθήκευσης του τηλεφώνου.</string>
+    <string name="storage_access_folders_hint">Μόνο αυτοί οι φάκελοι εμφανίζονται στο Linux, στις ίδιες διαδρομές με το Android.</string>
+    <string name="storage_access_all_hint">Το Linux βλέπει όλο τον χώρο αποθήκευσης του τηλεφώνου στα /sdcard και /root/Storage.</string>
+    <string name="storage_access_not_enforced">Δεν επιβάλλεται</string>
+    <string name="storage_access_not_enforced_hint">Η πρόσβαση σε όλα τα αρχεία είναι ακόμη ενεργή, οπότε ένα πρόγραμμα που παρακάμπτει το DroidDeck μπορεί να φτάσει παντού.</string>
+    <string name="storage_access_turn_off">Απενεργοποίηση στο Android</string>
+    <string name="storage_access_needs_all">Χρειάζεται πρόσβαση σε όλα τα αρχεία</string>
+    <string name="storage_access_needs_all_hint">Το Android δεν έχει δώσει στο DroidDeck πρόσβαση σε όλα τα αρχεία.</string>
+    <string name="storage_access_allow">Να επιτραπεί στο Android</string>
+    <string name="storage_access_android">Πρόσβαση σε όλα τα αρχεία του Android</string>
+    <string name="storage_access_android_on">Ενεργή</string>
+    <string name="storage_access_android_off">Ανενεργή</string>
+    <string name="storage_access_footer">Δεν επηρεάζει τη βιβλιοθήκη παιχνιδιών της κάρτας SD. Οι αλλαγές ισχύουν από την επόμενη συνεδρία.</string>
+    <string name="storage_folder_unsupported">Αυτός ο φάκελος δεν μπορεί να κοινοποιηθεί στο Linux. Επιλέξτε φάκελο στον χώρο αποθήκευσης του τηλεφώνου ή στην κάρτα SD.</string>
+    <string name="storage_phone_folder_add">Προσθήκη φακέλου</string>
 </resources>

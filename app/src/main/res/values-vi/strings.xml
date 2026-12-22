@@ -3438,7 +3438,6 @@
     <string name="storage_default_title">Bộ nhớ mặc định</string>
     <string name="storage_default_hint">Các bản cài mới từ cửa hàng sẽ vào vị trí đã chọn. Game hiện có vẫn ở nguyên chỗ. Thư viện Steam giữ thiết lập riêng.</string>
     <string name="storage_shared_mount">Bộ nhớ điện thoại trong Linux</string>
-    <string name="storage_shared_mount_hint">Gắn bộ nhớ trong của điện thoại tại /root/Storage. Khi tắt, chỉ các thư mục trò chơi bạn đã thêm từ đó được gắn. Thẻ SD không bị ảnh hưởng. Áp dụng từ phiên tiếp theo.</string>
     <string name="storage_proton_card">Giữ Proton trên thẻ SD</string>
     <string name="storage_proton_card_hint">Chuyển các tệp Windows của DroidDeck-Proton sang thẻ, khoảng 1,7 GB mỗi phiên bản. Trò chơi khởi động chậm hơn vài giây và cần thẻ được lắp vào.</string>
     <string name="storage_proton_card_moving">Đang chuyển Proton… %1$d%%</string>
@@ -5186,4 +5185,23 @@
     <plurals name="upd_save_states_warning">
         <item quantity="other">Lần cài đặt này có thể bỏ %d trạng thái đã lưu. Để giữ tiến trình, hãy hủy, tải trạng thái và lưu trong trò chơi. Các lần lưu trong trò chơi thông thường không bị ảnh hưởng.</item>
     </plurals>
+    <string name="storage_access_title">Những gì Linux thấy được</string>
+    <string name="storage_access_none">Không gì cả</string>
+    <string name="storage_access_folders">Đã chọn</string>
+    <string name="storage_access_all">Tất cả</string>
+    <string name="storage_access_none_hint">Chương trình Linux không thể mở gì trong bộ nhớ điện thoại.</string>
+    <string name="storage_access_folders_hint">Chỉ các thư mục này xuất hiện trong Linux, ở cùng đường dẫn như trên Android.</string>
+    <string name="storage_access_all_hint">Linux thấy toàn bộ bộ nhớ điện thoại tại /sdcard và /root/Storage.</string>
+    <string name="storage_access_not_enforced">Không bắt buộc được</string>
+    <string name="storage_access_not_enforced_hint">Quyền truy cập mọi tệp vẫn đang bật, nên chương trình bỏ qua DroidDeck vẫn có thể truy cập mọi thứ.</string>
+    <string name="storage_access_turn_off">Tắt trong Android</string>
+    <string name="storage_access_needs_all">Cần quyền truy cập mọi tệp</string>
+    <string name="storage_access_needs_all_hint">Android chưa cấp cho DroidDeck quyền truy cập mọi tệp.</string>
+    <string name="storage_access_allow">Cho phép trong Android</string>
+    <string name="storage_access_android">Quyền truy cập mọi tệp của Android</string>
+    <string name="storage_access_android_on">Bật</string>
+    <string name="storage_access_android_off">Tắt</string>
+    <string name="storage_access_footer">Không ảnh hưởng đến thư viện trò chơi trên thẻ SD. Thay đổi áp dụng từ phiên sau.</string>
+    <string name="storage_folder_unsupported">Không thể chia sẻ thư mục đó với Linux. Hãy chọn thư mục trong bộ nhớ điện thoại hoặc thẻ SD.</string>
+    <string name="storage_phone_folder_add">Thêm thư mục</string>
 </resources>
