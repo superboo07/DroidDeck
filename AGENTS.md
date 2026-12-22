@@ -4,6 +4,7 @@
 - Never commit on your own. When a change is ready, stop and ask the user to review the diff and write the commit message themselves; don't draft one for them.
 - Don't edit `README.md` or other user-facing documentation (such as `docs/releases/`) unless the user explicitly asks for that change.
 - Don't use agents.md as a personal diary, the only time it should ever be changed is by the user or when instructed to by the user.
+- Races are unacceptable. Close them; do not narrow or document them.
 
 # Dev container
 
@@ -44,6 +45,15 @@
 - A stream has started only when the session state reads `Streaming`. `SteamClient.Apps.StreamGame` alone can leave Steam on its menu, so open the game page and press Stream.
 - Test controller navigation with `tools/droiddeckctl input gamepad ...`, a real uinput pad. `adb shell input keyevent DPAD_*` does not arrive as a joystick event and hides d-pad/stick bugs.
 - A release-signed build installs over a release-signed install with `adb install -r`. Don't back up, uninstall or clear data to update. Scope `pm` and permission resets to `com.droiddeck.launcher`, never the whole device.
+
+# Pull requests
+
+- Work and test on `main`, with short commit titles, then cherry-pick the commit onto the PR branch in its own worktree. Never develop in a PR branch.
+- Changes to `.devcontainer/`, `AGENTS.md`, `.gitignore` and the emulator tests (`app/src/androidTest`) are commits of their own and stay off PR branches.
+- Push a PR branch to the user's fork (`github`) once its own checks pass, never with force. Ask before every push of `main`.
+- The user opens PRs, answers reviews and closes threads. Never comment, reply, review, react or resolve with their account; `gh` is for reading.
+- Check every review comment against the current code before acting on it, and tell the user which are valid, which are not and why.
+- A test for a fix must fail on the old code. Run it there before you rely on it.
 
 # CI
 
