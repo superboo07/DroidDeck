@@ -54,7 +54,7 @@ static void resolve_symlinks(const char *path, char *out, size_t out_size, int d
             if (used >= sizeof(done) - 1) return;
             if (!follow_link(done, link_target, sizeof(link_target))) {
                 struct stat st;
-                if (*rest && (syscall(SYS_newfstatat, AT_FDCWD, done, &st, 0) != 0 || !S_ISDIR(st.st_mode))) return;
+                if (*rest && (call_orig_syscall(SYS_newfstatat, AT_FDCWD, (unsigned long)done, (unsigned long)&st, 0, 0, 0) != 0 || !S_ISDIR(st.st_mode))) return;
                 continue;
             }
             if (++links > 40) return;
@@ -138,12 +138,10 @@ static const char *ddnatv_hook_library(char *buf, size_t bufsz) {
     return access(buf, F_OK) == 0 ? buf : NULL;
 }
 
-// ld.so does not need the exec bit on the program it loads, but other tools look at it: set
-// it as the old access(X_OK)/chmod() pair did, using the mode the probe already has.
-static void ensure_exec_bit(const char *path, mode_t mode) {
-    if (S_ISDIR(mode) || (mode & 0111) != 0) return;
-    if (strstr(path, "/bin/") || strstr(path, "/sbin/")) return;
-    chmod(path, 0755);
+// The rootfs's ld.so without its exec bits (an unusual restore): given them, its mode otherwise kept
+static int ldso_exec_bits(const char *ld_so) {
+    struct stat st;
+    return stat(ld_so, &st) == 0 && S_ISREG(st.st_mode) && chmod(ld_so, (st.st_mode & 07777) | 0111) == 0;
 }
 
 // Rootfs path of a "#!" interpreter; a missing /bin/sh falls back to Android's shell.
@@ -230,7 +228,7 @@ static int exec_preflight(const char *path) {
     struct stat st;
     int err = 0;
     unsigned char magic[4];
-    if (syscall(SYS_fstat, fd, &st) != 0) err = errno;
+    if (call_orig_syscall(SYS_fstat, (unsigned long)fd, (unsigned long)&st, 0, 0, 0, 0) != 0) err = errno;
     else if (!S_ISREG(st.st_mode)) err = EACCES;
     else if (syscall(SYS_faccessat, AT_FDCWD, path, X_OK, 0) != 0) err = EACCES;
     else if (syscall(SYS_read, fd, magic, 2) == 2 && magic[0] == '#' && magic[1] == '!') err = -1;
@@ -474,8 +472,6 @@ static int ddnatv_execve(const char *filename, char *const argv[], char *const e
             char ld_so[PATH_MAX];
             ld_so[0] = '\0';
             if (find_dynamic_linker_for_machine(g_ddnatv_root, probe.e_machine, ld_so, sizeof(ld_so)) && strcmp(elf_target, ld_so) != 0) {
-                ensure_exec_bit(elf_target, probe.mode);
-
                 char prev_real_exe[PATH_MAX];
                 ddnatv_copy_cstr(prev_real_exe, sizeof(prev_real_exe), g_real_exe);
                 if (!in_exec_rehearsal()) ddnatv_copy_cstr(g_real_exe, sizeof(g_real_exe), elf_target);
@@ -498,7 +494,7 @@ static int ddnatv_execve(const char *filename, char *const argv[], char *const e
                     return -1;
                 }
                 int ret = run_execve(orig_execve, ld_so, new_argv, new_env);
-                if (errno == EACCES && chmod(ld_so, 0755) == 0) {
+                if (errno == EACCES && ldso_exec_bits(ld_so)) {
                     // ld.so without its exec bit (an unusual restore): fix it once and retry
                     ret = run_execve(orig_execve, ld_so, new_argv, new_env);
                 }
@@ -1244,7 +1240,6 @@ static int ddnatv_posix_spawn(pid_t *pid, const char *path,
 
     int ret = -1;
     if (via_ld_so) {
-        ensure_exec_bit(elf_target, probe.mode);
         char copy_buf[PATH_MAX];
         const char *run_elf = prepare_static_program_ex(elf_target, 1, copy_buf, sizeof(copy_buf), &starting); // a Go program built for Android (#42)
 
@@ -1256,7 +1251,7 @@ static int ddnatv_posix_spawn(pid_t *pid, const char *path,
         } else {
             if (orig_posix_spawn) {
                 ret = run_spawn(orig_posix_spawn, pid, ld_so, file_actions, attrp, new_argv, new_envp);
-                if (ret == EACCES && chmod(ld_so, 0755) == 0) {
+                if (ret == EACCES && ldso_exec_bits(ld_so)) {
                     // ld.so without its exec bit (an unusual restore): fix it once and retry
                     ret = run_spawn(orig_posix_spawn, pid, ld_so, file_actions, attrp, new_argv, new_envp);
                 }

@@ -21,10 +21,19 @@ static inline int open_needs_mode(int flags) {
 // whatever the mode of the directory; the app does not. A directory that is the app's own can have lost
 // its owner's rights: an earlier version left the directories dpkg makes (with mode 0) at mode 0 when the
 // chmod that follows did not take effect, and a package can ship a read-only one (#44). When a call that
-// makes or removes a name is refused in such a directory, the directory is given its owner's rights and the
-// call is made once more. Returns 1 when the directory was repaired (the call can be made again).
+// makes or removes a name is refused in such a directory, the directory is given its owner's rights (lend.c) and the
+// call is made once more, under the lock that keeps a chmod() of another program out until then
+// (repaired_dirs_done). Returns 1 when the directory has them (the call can be made again).
+static __thread int t_repaired_n;
+
+static void repaired_dirs_done(void) {
+    while (t_repaired_n > 0) {
+        t_repaired_n--;
+        lend_unlock();
+    }
+}
+
 static int give_dir_owner_rights(int dirfd, const char *name) {
-    static int (*orig_fchmodat)(int, const char *, mode_t, int) = NULL;
     if (!name || !*name) return 0;
     char parent[PATH_MAX];
     size_t len = strlen(name);
@@ -39,13 +48,36 @@ static int give_dir_owner_rights(int dirfd, const char *name) {
     } else {
         *slash = '\0';
     }
+    int fd = (int)call_orig_syscall(SYS_openat, (unsigned long)dirfd, (unsigned long)parent, O_PATH | O_DIRECTORY | O_CLOEXEC, 0, 0, 0);
+    if (fd < 0) return 0;
+    lend_lock();
+    int given = lend_rights(fd, 0700);
+    call_orig_syscall(SYS_close, (unsigned long)fd, 0, 0, 0, 0, 0);
+    if (given) t_repaired_n++;
+    else lend_unlock();
+    return given;
+}
+
+// open() with O_CREAT once more in such a directory. A FIFO or a file another has a lease on may keep it waiting,
+// which must not be under the lock: it is then made as if a moment later.
+static int open_in_repaired_dir(int dirfd, const char *path, int flags, mode_t mode) {
+    int fd = (int)call_orig_syscall(SYS_openat, (unsigned long)dirfd, (unsigned long)path, (unsigned long)(flags | O_NONBLOCK), mode, 0, 0);
+    int err = errno, waits = fd < 0 && (err == ENXIO || err == EWOULDBLOCK);
     struct stat st;
-    if (real_fstatat(dirfd, parent, &st, 0) != 0 || !S_ISDIR(st.st_mode)) return 0;
-    if (__atomic_load_n(&g_app_uid, __ATOMIC_RELAXED) == (uid_t)-1) load_app_ids();
-    if (st.st_uid != __atomic_load_n(&g_app_uid, __ATOMIC_RELAXED)) return 0;
-    if ((st.st_mode & 0700) == 0700) return 0;
-    if (!orig_fchmodat) orig_fchmodat = (int (*)(int, const char *, mode_t, int))dlsym(RTLD_NEXT, "fchmodat");
-    return orig_fchmodat && orig_fchmodat(dirfd, parent, (st.st_mode | 0700) & 07777, 0) == 0;
+    if (fd >= 0 && !(flags & O_NONBLOCK)) {
+        waits = !lent_stat(fd, &st) || !(S_ISREG(st.st_mode) || S_ISDIR(st.st_mode));
+        if (waits) {
+            call_orig_syscall(SYS_close, (unsigned long)fd, 0, 0, 0, 0, 0);
+        } else {
+            long now = call_orig_syscall(SYS_fcntl, (unsigned long)fd, F_GETFL, 0, 0, 0, 0);
+            if (now >= 0) call_orig_syscall(SYS_fcntl, (unsigned long)fd, F_SETFL, (unsigned long)(now & ~(long)O_NONBLOCK), 0, 0, 0);
+        }
+    }
+    repaired_dirs_done();
+    if (waits && !(flags & O_NONBLOCK))
+        return (int)call_orig_syscall(SYS_openat, (unsigned long)dirfd, (unsigned long)path, (unsigned long)flags, mode, 0, 0);
+    errno = err;
+    return fd;
 }
 
 // For the calls that were refused (EACCES): whether the directory of `name` was repaired, so that the call
@@ -348,7 +380,9 @@ int open(const char *pathname, int flags, ...) {
         mode_t mode = va_arg(args, mode_t);
         va_end(args);
         int fd = orig_open(target, flags, mode);
-        if (fd < 0 && (flags & O_CREAT) && refused_in_repaired_dir(AT_FDCWD, target)) fd = orig_open(target, flags, mode);
+        if (fd < 0 && (flags & O_CREAT) && refused_in_repaired_dir(AT_FDCWD, target)) {
+            fd = open_in_repaired_dir(AT_FDCWD, target, flags, mode);
+        }
         forget_proc_root_fd(fd);
         return fd;
     }
@@ -387,7 +421,9 @@ int openat(int dirfd, const char *pathname, int flags, ...) {
         mode_t mode = va_arg(args, mode_t);
         va_end(args);
         int fd = orig_openat(dirfd, target, flags, mode);
-        if (fd < 0 && (flags & O_CREAT) && refused_in_repaired_dir(dirfd, target)) fd = orig_openat(dirfd, target, flags, mode);
+        if (fd < 0 && (flags & O_CREAT) && refused_in_repaired_dir(dirfd, target)) {
+            fd = open_in_repaired_dir(dirfd, target, flags, mode);
+        }
         forget_proc_root_fd(fd);
         return fd;
     }
@@ -525,7 +561,9 @@ int fchmodat2(int dirfd, const char *pathname, mode_t mode, int flags) {
     char buf[PATH_MAX];
     const char *target = (pathname[0] == '/') ? rewrite_path(pathname, buf, sizeof(buf)) : pathname;
     if (orig_fchmodat2) {
-        int ret = orig_fchmodat2(dirfd, target, mode, flags);
+        int ret = lend_chmod(dirfd, target, mode, flags, !(flags & ~(AT_SYMLINK_NOFOLLOW | AT_EMPTY_PATH)) && (target[0] || (flags & AT_EMPTY_PATH)));
+        if (ret == -2) ret = orig_fchmodat2(dirfd, target, mode, flags);
+        lend_unlock();
         if (ret == 0 || errno != ENOSYS) return ret;
     }
     if ((flags & AT_SYMLINK_NOFOLLOW) != 0) {
@@ -760,9 +798,12 @@ int stat(const char *pathname, struct stat *statbuf) {
     if (ret != 0 && errno == ENOENT) {
         char alt[PATH_MAX];
         const char *retry = usrmerge_retry_path(target, alt, sizeof(alt));
-        if (retry) ret = orig_stat(retry, statbuf);
+        if (retry) {
+            ret = orig_stat(retry, statbuf);
+            if (ret == 0) return apply_stat_emulation(statbuf, AT_FDCWD, retry, 0);
+        }
     }
-    if (ret == 0) apply_stat_emulation(statbuf);
+    if (ret == 0) ret = apply_stat_emulation(statbuf, AT_FDCWD, target, 0);
     return ret;
 }
 
@@ -794,7 +835,7 @@ int lstat(const char *pathname, struct stat *statbuf) {
             }
         }
     }
-    if (ret == 0) apply_stat_emulation(statbuf);
+    if (ret == 0) ret = apply_stat_emulation(statbuf, AT_FDCWD, target, AT_SYMLINK_NOFOLLOW);
     return ret;
 }
 
@@ -828,7 +869,7 @@ int fstatat(int dirfd, const char *pathname, struct stat *statbuf, int flags) {
             }
         }
     }
-    if (ret == 0) apply_stat_emulation(statbuf);
+    if (ret == 0) ret = apply_stat_emulation(statbuf, dirfd, target, flags);
     return ret;
 }
 
@@ -837,7 +878,7 @@ int fstat(int fd, struct stat *statbuf) {
     static int (*orig_fstat)(int, struct stat *) = NULL;
     if (!orig_fstat) orig_fstat = (int (*)(int, struct stat *))dlsym(RTLD_NEXT, "fstat");
     int ret = orig_fstat ? orig_fstat(fd, statbuf) : -1;
-    if (ret == 0) apply_stat_emulation(statbuf);
+    if (ret == 0) ret = apply_stat_emulation(statbuf, fd, NULL, 0);
     return ret;
 }
 
@@ -849,8 +890,9 @@ int __xstat(int ver, const char *pathname, struct stat *statbuf) {
     if (!orig___xstat) orig___xstat = (int (*)(int, const char *, struct stat *))dlsym(RTLD_NEXT, "__xstat");
     if (!orig___xstat) return stat(pathname, statbuf);
     char buf[PATH_MAX];
-    int ret = orig___xstat(ver, rewrite_path_follow(pathname, buf, sizeof(buf)), statbuf);
-    if (ret == 0) apply_stat_emulation(statbuf);
+    const char *target = rewrite_path_follow(pathname, buf, sizeof(buf));
+    int ret = orig___xstat(ver, target, statbuf);
+    if (ret == 0) ret = apply_stat_emulation(statbuf, AT_FDCWD, target, 0);
     return ret;
 }
 
@@ -859,8 +901,9 @@ int __xstat64(int ver, const char *pathname, struct stat64 *statbuf) {
     if (!orig___xstat64) orig___xstat64 = (int (*)(int, const char *, struct stat64 *))dlsym(RTLD_NEXT, "__xstat64");
     if (!orig___xstat64) return stat(pathname, (struct stat *)statbuf);
     char buf[PATH_MAX];
-    int ret = orig___xstat64(ver, rewrite_path_follow(pathname, buf, sizeof(buf)), statbuf);
-    if (ret == 0) apply_stat_emulation((struct stat *)statbuf);
+    const char *target = rewrite_path_follow(pathname, buf, sizeof(buf));
+    int ret = orig___xstat64(ver, target, statbuf);
+    if (ret == 0) ret = apply_stat_emulation((struct stat *)statbuf, AT_FDCWD, target, 0);
     return ret;
 }
 
@@ -869,8 +912,9 @@ int __lxstat(int ver, const char *pathname, struct stat *statbuf) {
     if (!orig___lxstat) orig___lxstat = (int (*)(int, const char *, struct stat *))dlsym(RTLD_NEXT, "__lxstat");
     if (!orig___lxstat) return lstat(pathname, statbuf);
     char buf[PATH_MAX];
-    int ret = orig___lxstat(ver, rewrite_path(pathname, buf, sizeof(buf)), statbuf);
-    if (ret == 0) apply_stat_emulation(statbuf);
+    const char *target = rewrite_path(pathname, buf, sizeof(buf));
+    int ret = orig___lxstat(ver, target, statbuf);
+    if (ret == 0) ret = apply_stat_emulation(statbuf, AT_FDCWD, target, AT_SYMLINK_NOFOLLOW);
     return ret;
 }
 
@@ -879,8 +923,9 @@ int __lxstat64(int ver, const char *pathname, struct stat64 *statbuf) {
     if (!orig___lxstat64) orig___lxstat64 = (int (*)(int, const char *, struct stat64 *))dlsym(RTLD_NEXT, "__lxstat64");
     if (!orig___lxstat64) return lstat(pathname, (struct stat *)statbuf);
     char buf[PATH_MAX];
-    int ret = orig___lxstat64(ver, rewrite_path(pathname, buf, sizeof(buf)), statbuf);
-    if (ret == 0) apply_stat_emulation((struct stat *)statbuf);
+    const char *target = rewrite_path(pathname, buf, sizeof(buf));
+    int ret = orig___lxstat64(ver, target, statbuf);
+    if (ret == 0) ret = apply_stat_emulation((struct stat *)statbuf, AT_FDCWD, target, AT_SYMLINK_NOFOLLOW);
     return ret;
 }
 
@@ -889,7 +934,7 @@ int __fxstat(int ver, int fd, struct stat *statbuf) {
     if (!orig___fxstat) orig___fxstat = (int (*)(int, int, struct stat *))dlsym(RTLD_NEXT, "__fxstat");
     if (!orig___fxstat) return fstat(fd, statbuf);
     int ret = orig___fxstat(ver, fd, statbuf);
-    if (ret == 0) apply_stat_emulation(statbuf);
+    if (ret == 0) ret = apply_stat_emulation(statbuf, fd, NULL, 0);
     return ret;
 }
 
@@ -898,7 +943,7 @@ int __fxstat64(int ver, int fd, struct stat64 *statbuf) {
     if (!orig___fxstat64) orig___fxstat64 = (int (*)(int, int, struct stat64 *))dlsym(RTLD_NEXT, "__fxstat64");
     if (!orig___fxstat64) return fstat(fd, (struct stat *)statbuf);
     int ret = orig___fxstat64(ver, fd, statbuf);
-    if (ret == 0) apply_stat_emulation((struct stat *)statbuf);
+    if (ret == 0) ret = apply_stat_emulation((struct stat *)statbuf, fd, NULL, 0);
     return ret;
 }
 
@@ -910,7 +955,7 @@ int __fxstatat(int ver, int dirfd, const char *pathname, struct stat *statbuf, i
     char buf[PATH_MAX];
     const char *target = (pathname && pathname[0] == '/') ? ((flags & AT_SYMLINK_NOFOLLOW) ? rewrite_path : rewrite_path_follow)(pathname, buf, sizeof(buf)) : pathname;
     int ret = orig___fxstatat(ver, dirfd, target, statbuf, flags);
-    if (ret == 0) apply_stat_emulation(statbuf);
+    if (ret == 0) ret = apply_stat_emulation(statbuf, dirfd, target, flags);
     return ret;
 }
 
@@ -922,7 +967,7 @@ int __fxstatat64(int ver, int dirfd, const char *pathname, struct stat64 *statbu
     char buf[PATH_MAX];
     const char *target = (pathname && pathname[0] == '/') ? ((flags & AT_SYMLINK_NOFOLLOW) ? rewrite_path : rewrite_path_follow)(pathname, buf, sizeof(buf)) : pathname;
     int ret = orig___fxstatat64(ver, dirfd, target, statbuf, flags);
-    if (ret == 0) apply_stat_emulation((struct stat *)statbuf);
+    if (ret == 0) ret = apply_stat_emulation((struct stat *)statbuf, dirfd, target, flags);
     return ret;
 }
 
@@ -937,7 +982,32 @@ int statx(int dirfd, const char *pathname, int flags, unsigned int mask, struct 
     DDNATV_AT_REMAP(dirfd, pathname);
     char buf[PATH_MAX];
     const char *target = (pathname && pathname[0] == '/') ? ((flags & AT_SYMLINK_NOFOLLOW) ? rewrite_path : rewrite_path_follow)(pathname, buf, sizeof(buf)) : pathname;
+    // what a kept mode, link or owner is found by, which a kernel may leave out when it is not asked for
+    if (mask & STATX_BASIC_STATS) mask |= STATX_TYPE | STATX_MODE | STATX_NLINK | STATX_INO | STATX_SIZE | STATX_MTIME;
     int ret = orig_statx ? orig_statx(dirfd, target, flags, mask, statxbuf) : -1;
+    while (ret == 0 && statxbuf && (statxbuf->stx_mask & (STATX_TYPE | STATX_MODE | STATX_INO)) == (STATX_TYPE | STATX_MODE | STATX_INO)) {
+        mode_t shown = statxbuf->stx_mode;
+        int told = lent_present(makedev(statxbuf->stx_dev_major, statxbuf->stx_dev_minor), (ino_t)statxbuf->stx_ino, &shown, dirfd, target, flags);
+        if (told > 0) statxbuf->stx_mode = (uint16_t)shown;
+        if (told != 0) {
+            ret = told > 0 ? 0 : -1;
+            break;
+        }
+        ret = orig_statx(dirfd, target, flags, mask, statxbuf);
+    }
+    // the file as the kernel describes it, for the owner kept for it (owners.c)
+    struct stat kernel;
+    memset(&kernel, 0, sizeof(kernel));
+    if (ret == 0 && statxbuf) {
+        kernel.st_mode = statxbuf->stx_mode;
+        kernel.st_dev = makedev(statxbuf->stx_dev_major, statxbuf->stx_dev_minor);
+        kernel.st_ino = statxbuf->stx_ino;
+        kernel.st_size = (off_t)statxbuf->stx_size;
+        kernel.st_mtim.tv_sec = statxbuf->stx_mtime.tv_sec;
+        kernel.st_mtim.tv_nsec = statxbuf->stx_mtime.tv_nsec;
+    }
+    int whole = ret == 0 && statxbuf && (statxbuf->stx_mask & (STATX_TYPE | STATX_INO | STATX_SIZE | STATX_MTIME)) ==
+                                            (STATX_TYPE | STATX_INO | STATX_SIZE | STATX_MTIME);
     if (ret == 0 && statxbuf && hardlinks_maybe_any()) {
         const unsigned int needed = STATX_INO | STATX_NLINK | STATX_MTIME;
         struct statx full;
@@ -969,6 +1039,12 @@ int statx(int dirfd, const char *pathname, int flags, unsigned int mask, struct 
         uid_t uid = (uid_t)statxbuf->stx_uid;
         gid_t gid = (gid_t)statxbuf->stx_gid;
         present_owner_as_root((statxbuf->stx_mask & STATX_UID) ? &uid : NULL, (statxbuf->stx_mask & STATX_GID) ? &gid : NULL);
+        uid_t kept_uid;
+        gid_t kept_gid;
+        if (whole && owner_recorded(&kernel, dirfd, target, &kept_uid, &kept_gid)) {
+            if (statxbuf->stx_mask & STATX_UID) uid = kept_uid;
+            if (statxbuf->stx_mask & STATX_GID) gid = kept_gid;
+        }
         statxbuf->stx_uid = (uint32_t)uid;
         statxbuf->stx_gid = (uint32_t)gid;
     }

@@ -6,6 +6,8 @@
 
 #ifndef DDNATV_HOST_TEST
 
+static int runs_without_exec_bit(const char *given, int dirfd, const char *path);
+
 // Hook faccessat
 int faccessat(int dirfd, const char *pathname, int mode, int flags) {
     init_ddnatv_hook();
@@ -13,6 +15,7 @@ int faccessat(int dirfd, const char *pathname, int mode, int flags) {
         errno = EFAULT;
         return -1;
     }
+    const char *given = pathname;
     DDNATV_AT_REMAP(dirfd, pathname);
 
     struct stat st;
@@ -28,7 +31,8 @@ int faccessat(int dirfd, const char *pathname, int mode, int flags) {
     if (mode & X_OK) {
         if (S_ISDIR(st.st_mode)) return 0;
         if ((st.st_mode & 0111) != 0) return 0;
-        if (strstr(pathname, "/bin/") || strstr(pathname, "/sbin/")) return 0;
+        // what the hook starts without the bit (exec.c)
+        if (S_ISREG(st.st_mode) && runs_without_exec_bit(given, dirfd, pathname)) return 0;
         errno = EACCES;
         return -1;
     }
@@ -54,6 +58,17 @@ int eaccess(const char *pathname, int mode) {
     return faccessat(AT_FDCWD, pathname, mode, AT_EACCESS);
 }
 
+// A chmod the kernel refused (errno set): the programs are root, who may change the mode of anything, so
+// a file the app cannot own (a device node, a file of another user) is said to have been changed, as
+// with fakeroot. A file of the app's own, the user's, is the kernel's answer: it is refused for a reason.
+static int chmod_refused(const struct stat *st) {
+    if (errno != EPERM && errno != EACCES) return -1;
+    if (__atomic_load_n(&g_app_uid, __ATOMIC_RELAXED) == (uid_t)-1) load_app_ids();
+    if (st && st->st_uid == __atomic_load_n(&g_app_uid, __ATOMIC_RELAXED)) return -1;
+    errno = 0;
+    return 0;
+}
+
 // Hook chmod
 int chmod(const char *pathname, mode_t mode) {
     static int (*orig_chmod)(const char *, mode_t) = NULL;
@@ -61,15 +76,14 @@ int chmod(const char *pathname, mode_t mode) {
     if (!orig_chmod) return -1;
     char buf[PATH_MAX];
     const char *target = rewrite_path_follow(pathname, buf, sizeof(buf));
-    int ret = orig_chmod(target, mode);
-    if (ret != 0 && ((mode & 06000) != 0 || errno == EPERM || errno == EACCES || errno == ENOSYS)) {
-        ret = orig_chmod(target, mode & 01777);
-    }
-    if (ret != 0 && (errno == EPERM || errno == EACCES)) {
-        errno = 0;
-        return 0;
-    }
-    return ret;
+    int ret = lend_chmod(AT_FDCWD, target, mode, 0, target && target[0]);
+    if (ret == -2) ret = orig_chmod(target, mode);
+    lend_unlock();
+    if (ret == 0) return 0;
+    struct stat st;
+    int e = errno, known = real_fstatat(AT_FDCWD, target, &st, 0) == 0;
+    errno = e;
+    return chmod_refused(known ? &st : NULL);
 }
 
 // Hook fchmod
@@ -77,15 +91,14 @@ int fchmod(int fd, mode_t mode) {
     static int (*orig_fchmod)(int, mode_t) = NULL;
     if (!orig_fchmod) orig_fchmod = (int (*)(int, mode_t))dlsym(RTLD_NEXT, "fchmod");
     if (!orig_fchmod) return -1;
-    int ret = orig_fchmod(fd, mode);
-    if (ret != 0 && ((mode & 06000) != 0 || errno == EPERM || errno == EACCES || errno == ENOSYS)) {
-        ret = orig_fchmod(fd, mode & 01777);
-    }
-    if (ret != 0 && (errno == EPERM || errno == EACCES)) {
-        errno = 0;
-        return 0;
-    }
-    return ret;
+    int ret = lend_chmod(fd, NULL, mode, 0, 1);
+    if (ret == -2) ret = orig_fchmod(fd, mode);
+    lend_unlock();
+    if (ret == 0) return 0;
+    struct stat st;
+    int e = errno, known = call_orig_syscall(SYS_fstat, (unsigned long)fd, (unsigned long)&st, 0, 0, 0, 0) == 0;
+    errno = e;
+    return chmod_refused(known ? &st : NULL);
 }
 
 // Hook fchmodat
@@ -96,15 +109,14 @@ int fchmodat(int dirfd, const char *pathname, mode_t mode, int flags) {
     DDNATV_AT_REMAP(dirfd, pathname);
     char buf[PATH_MAX];
     const char *target = (pathname && pathname[0] == '/') ? rewrite_path(pathname, buf, sizeof(buf)) : pathname;
-    int ret = orig_fchmodat(dirfd, target, mode, flags);
-    if (ret != 0 && ((mode & 06000) != 0 || errno == EPERM || errno == EACCES || errno == ENOSYS)) {
-        ret = orig_fchmodat(dirfd, target, mode & 01777, flags);
-    }
-    if (ret != 0 && (errno == EPERM || errno == EACCES)) {
-        errno = 0;
-        return 0;
-    }
-    return ret;
+    int ret = lend_chmod(dirfd, target, mode, flags, !(flags & ~AT_SYMLINK_NOFOLLOW) && target && target[0]);
+    if (ret == -2) ret = orig_fchmodat(dirfd, target, mode, flags);
+    lend_unlock();
+    if (ret == 0) return 0;
+    struct stat st;
+    int e = errno, known = real_fstatat(dirfd, target, &st, flags & AT_SYMLINK_NOFOLLOW) == 0;
+    errno = e;
+    return chmod_refused(known ? &st : NULL);
 }
 
 // Hook unlink
@@ -122,6 +134,7 @@ int unlink(const char *pathname) {
         // The name could not be looked up while its directory was closed
         hardlinked = lookup_emulated_hardlink_at(AT_FDCWD, target, &hl_dev, &hl_ino);
         ret = orig_unlink(target);
+        repaired_dirs_done();
     }
     if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
     return ret;
@@ -145,6 +158,7 @@ int unlinkat(int dirfd, const char *pathname, int flags) {
     if (ret != 0 && orig_unlinkat && refused_in_repaired_dir(dirfd, target)) {
         hardlinked = target ? lookup_emulated_hardlink_at(dirfd, target, &hl_dev, &hl_ino) : 0;
         ret = orig_unlinkat(dirfd, target, flags);
+        repaired_dirs_done();
     }
     if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
     return ret;
@@ -157,7 +171,10 @@ int rmdir(const char *pathname) {
     char buf[PATH_MAX];
     const char *target = rewrite_path(pathname, buf, sizeof(buf));
     int ret = orig_rmdir(target);
-    if (ret != 0 && refused_in_repaired_dir(AT_FDCWD, target)) ret = orig_rmdir(target);
+    if (ret != 0 && refused_in_repaired_dir(AT_FDCWD, target)) {
+        ret = orig_rmdir(target);
+        repaired_dirs_done();
+    }
     return ret;
 }
 
@@ -201,6 +218,7 @@ static __thread struct {
     size_t host_len, guest_len;
     int (*nftw_fn)(const char *, const struct stat *, int, struct FTW *);
     int (*ftw_fn)(const char *, const struct stat *, int);
+    int flags;
 } t_walk;
 
 static const char *walk_guest_path(const char *path, char *buf, size_t size, int *base) {
@@ -215,14 +233,28 @@ static const char *walk_guest_path(const char *path, char *buf, size_t size, int
     return buf;
 }
 
+// NULL and errno when the mode to show cannot be told; a file that is gone by now is shown as it was
+static const struct stat *walk_stat(const char *path, const struct stat *st, int nofollow, struct stat *shown) {
+    if (!st || !(st->st_mode & lent_mark(st->st_mode))) return st;
+    *shown = *st;
+    if (lent_present_stat(shown, AT_FDCWD, path, nofollow ? AT_SYMLINK_NOFOLLOW : 0) == 0) return shown;
+    return lent_exhausted(errno) ? NULL : st;
+}
+
 static int walk_nftw_cb(const char *path, const struct stat *st, int type, struct FTW *ftwbuf) {
     char buf[PATH_MAX];
+    struct stat shown;
+    // with FTW_CHDIR a folder is reported after its contents from inside it
+    const char *name = !(t_walk.flags & FTW_CHDIR) ? path : type == FTW_DP || !path[ftwbuf->base] ? "." : path + ftwbuf->base;
+    if (st && !(st = walk_stat(name, st, t_walk.flags & FTW_PHYS, &shown))) return -1;
     struct FTW guest_ftw = *ftwbuf;
     return t_walk.nftw_fn(walk_guest_path(path, buf, sizeof(buf), &guest_ftw.base), st, type, &guest_ftw);
 }
 
 static int walk_ftw_cb(const char *path, const struct stat *st, int type) {
     char buf[PATH_MAX];
+    struct stat shown;
+    if (st && !(st = walk_stat(path, st, 0, &shown))) return -1;
     return t_walk.ftw_fn(walk_guest_path(path, buf, sizeof(buf), NULL), st, type);
 }
 
@@ -232,13 +264,14 @@ int nftw(const char *dir, int (*fn)(const char *, const struct stat *, int, stru
     if (!orig_nftw) { errno = ENOSYS; return -1; }
     char buf[PATH_MAX];
     const char *target = rewrite_path(dir, buf, sizeof(buf));
-    if (target == dir || !fn) return orig_nftw(dir, fn, fds, flags);
+    if (!fn) return orig_nftw(dir, fn, fds, flags);
     __typeof__(t_walk) saved = t_walk;
     t_walk.host = target; t_walk.host_len = strlen(target);
     while (t_walk.host_len > 1 && target[t_walk.host_len - 1] == '/') t_walk.host_len--;
     t_walk.guest = dir; t_walk.guest_len = strlen(dir);
     while (t_walk.guest_len > 1 && dir[t_walk.guest_len - 1] == '/') t_walk.guest_len--;
     t_walk.nftw_fn = fn;
+    t_walk.flags = flags;
     int ret = orig_nftw(target, walk_nftw_cb, fds, flags);
     t_walk = saved;
     return ret;
@@ -254,7 +287,7 @@ int ftw(const char *dir, int (*fn)(const char *, const struct stat *, int), int 
     if (!orig_ftw) { errno = ENOSYS; return -1; }
     char buf[PATH_MAX];
     const char *target = rewrite_path(dir, buf, sizeof(buf));
-    if (target == dir || !fn) return orig_ftw(dir, fn, fds);
+    if (!fn) return orig_ftw(dir, fn, fds);
     __typeof__(t_walk) saved = t_walk;
     t_walk.host = target; t_walk.host_len = strlen(target);
     while (t_walk.host_len > 1 && target[t_walk.host_len - 1] == '/') t_walk.host_len--;
@@ -284,7 +317,10 @@ int mkdir(const char *pathname, mode_t mode) {
     char buf[PATH_MAX];
     const char *target = rewrite_path(pathname, buf, sizeof(buf));
     int ret = orig_mkdir(target, mode | NEW_DIR_OWNER_RIGHTS);
-    if (ret != 0 && refused_in_repaired_dir(AT_FDCWD, target)) ret = orig_mkdir(target, mode | NEW_DIR_OWNER_RIGHTS);
+    if (ret != 0 && refused_in_repaired_dir(AT_FDCWD, target)) {
+        ret = orig_mkdir(target, mode | NEW_DIR_OWNER_RIGHTS);
+        repaired_dirs_done();
+    }
     return ret;
 }
 
@@ -296,7 +332,10 @@ int mkdirat(int dirfd, const char *pathname, mode_t mode) {
     char buf[PATH_MAX];
     const char *target = (pathname && pathname[0] == '/') ? rewrite_path(pathname, buf, sizeof(buf)) : pathname;
     int ret = orig_mkdirat(dirfd, target, mode | NEW_DIR_OWNER_RIGHTS);
-    if (ret != 0 && refused_in_repaired_dir(dirfd, target)) ret = orig_mkdirat(dirfd, target, mode | NEW_DIR_OWNER_RIGHTS);
+    if (ret != 0 && refused_in_repaired_dir(dirfd, target)) {
+        ret = orig_mkdirat(dirfd, target, mode | NEW_DIR_OWNER_RIGHTS);
+        repaired_dirs_done();
+    }
     return ret;
 }
 
@@ -368,6 +407,7 @@ int rename(const char *oldpath, const char *newpath) {
             hardlinked = lookup_emulated_hardlink_at(AT_FDCWD, target_new, &hl_dev, &hl_ino);
             ret = orig_rename(target_old, target_new);
         }
+        repaired_dirs_done();
     }
     if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
     return ret;
@@ -396,6 +436,7 @@ int renameat(int olddirfd, const char *oldpath, int newdirfd, const char *newpat
             hardlinked = lookup_emulated_hardlink_at(newdirfd, target_new, &hl_dev, &hl_ino);
             ret = orig_renameat(olddirfd, target_old, newdirfd, target_new);
         }
+        repaired_dirs_done();
     }
     if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
     return ret;
@@ -428,6 +469,7 @@ int renameat2(int olddirfd, const char *oldpath, int newdirfd, const char *newpa
             hardlinked = !(flags & RENAME_EXCHANGE) && lookup_emulated_hardlink_at(newdirfd, target_new, &hl_dev, &hl_ino);
             ret = orig_renameat2(olddirfd, target_old, newdirfd, target_new, flags);
         }
+        repaired_dirs_done();
     }
     if (ret == 0 && hardlinked) unregister_emulated_hardlink(hl_dev, hl_ino);
     return ret;
@@ -522,7 +564,7 @@ int is_selinux_enabled(void) { return 0; }
 ssize_t getxattr(const char *path, const char *name, void *value, size_t size) {
     static ssize_t (*orig_getxattr)(const char *, const char *, void *, size_t) = NULL;
     if (!orig_getxattr) orig_getxattr = (ssize_t (*)(const char *, const char *, void *, size_t))dlsym(RTLD_NEXT, "getxattr");
-    if (is_selinux_xattr(name) || (name && strcmp(name, "security.capability") == 0)) {
+    if (is_selinux_xattr(name) || is_hook_xattr(name) || (name && strcmp(name, "security.capability") == 0)) {
         errno = ENODATA;
         return -1;
     }
@@ -533,7 +575,7 @@ ssize_t getxattr(const char *path, const char *name, void *value, size_t size) {
 ssize_t lgetxattr(const char *path, const char *name, void *value, size_t size) {
     static ssize_t (*orig_lgetxattr)(const char *, const char *, void *, size_t) = NULL;
     if (!orig_lgetxattr) orig_lgetxattr = (ssize_t (*)(const char *, const char *, void *, size_t))dlsym(RTLD_NEXT, "lgetxattr");
-    if (is_selinux_xattr(name) || (name && strcmp(name, "security.capability") == 0)) {
+    if (is_selinux_xattr(name) || is_hook_xattr(name) || (name && strcmp(name, "security.capability") == 0)) {
         errno = ENODATA;
         return -1;
     }
@@ -560,7 +602,7 @@ ssize_t llistxattr(const char *path, char *list, size_t size) {
 ssize_t fgetxattr(int fd, const char *name, void *value, size_t size) {
     static ssize_t (*orig_fgetxattr)(int, const char *, void *, size_t) = NULL;
     if (!orig_fgetxattr) orig_fgetxattr = (ssize_t (*)(int, const char *, void *, size_t))dlsym(RTLD_NEXT, "fgetxattr");
-    if (is_selinux_xattr(name) || (name && strcmp(name, "security.capability") == 0)) {
+    if (is_selinux_xattr(name) || is_hook_xattr(name) || (name && strcmp(name, "security.capability") == 0)) {
         errno = ENODATA;
         return -1;
     }
@@ -575,6 +617,10 @@ ssize_t flistxattr(int fd, char *list, size_t size) {
 }
 
 int setxattr(const char *path, const char *name, const void *value, size_t size, int flags) {
+    if (is_hook_xattr(name)) {
+        errno = EPERM;
+        return -1;
+    }
     if (name && strcmp(name, "security.capability") == 0) return 0;
     static int (*orig_setxattr)(const char *, const char *, const void *, size_t, int) = NULL;
     if (!orig_setxattr) orig_setxattr = (int (*)(const char *, const char *, const void *, size_t, int))dlsym(RTLD_NEXT, "setxattr");
@@ -583,6 +629,10 @@ int setxattr(const char *path, const char *name, const void *value, size_t size,
 }
 
 int lsetxattr(const char *path, const char *name, const void *value, size_t size, int flags) {
+    if (is_hook_xattr(name)) {
+        errno = EPERM;
+        return -1;
+    }
     if (name && strcmp(name, "security.capability") == 0) return 0;
     static int (*orig_lsetxattr)(const char *, const char *, const void *, size_t, int) = NULL;
     if (!orig_lsetxattr) orig_lsetxattr = (int (*)(const char *, const char *, const void *, size_t, int))dlsym(RTLD_NEXT, "lsetxattr");
@@ -591,6 +641,10 @@ int lsetxattr(const char *path, const char *name, const void *value, size_t size
 }
 
 int removexattr(const char *path, const char *name) {
+    if (is_hook_xattr(name)) {
+        errno = EPERM;
+        return -1;
+    }
     if (name && strcmp(name, "security.capability") == 0) return 0;
     static int (*orig_removexattr)(const char *, const char *) = NULL;
     if (!orig_removexattr) orig_removexattr = (int (*)(const char *, const char *))dlsym(RTLD_NEXT, "removexattr");
@@ -599,6 +653,10 @@ int removexattr(const char *path, const char *name) {
 }
 
 int lremovexattr(const char *path, const char *name) {
+    if (is_hook_xattr(name)) {
+        errno = EPERM;
+        return -1;
+    }
     if (name && strcmp(name, "security.capability") == 0) return 0;
     static int (*orig_lremovexattr)(const char *, const char *) = NULL;
     if (!orig_lremovexattr) orig_lremovexattr = (int (*)(const char *, const char *))dlsym(RTLD_NEXT, "lremovexattr");
@@ -607,6 +665,10 @@ int lremovexattr(const char *path, const char *name) {
 }
 
 int fsetxattr(int fd, const char *name, const void *value, size_t size, int flags) {
+    if (is_hook_xattr(name)) {
+        errno = EPERM;
+        return -1;
+    }
     static int (*orig)(int, const char *, const void *, size_t, int) = NULL;
     if (name && strcmp(name, "security.capability") == 0) return 0;
     if (!orig) orig = dlsym(RTLD_NEXT, "fsetxattr");
@@ -614,6 +676,10 @@ int fsetxattr(int fd, const char *name, const void *value, size_t size, int flag
 }
 
 int fremovexattr(int fd, const char *name) {
+    if (is_hook_xattr(name)) {
+        errno = EPERM;
+        return -1;
+    }
     static int (*orig)(int, const char *) = NULL;
     if (name && strcmp(name, "security.capability") == 0) return 0;
     if (!orig) orig = dlsym(RTLD_NEXT, "fremovexattr");
@@ -628,7 +694,10 @@ int symlink(const char *target, const char *linkpath) {
     const char *newlink = rewrite_path(linkpath, pbuf, sizeof(pbuf));
     const char *newtarget = (target && target[0] == '/') ? rewrite_path(target, tbuf, sizeof(tbuf)) : target;
     int ret = orig_symlink ? orig_symlink(newtarget, newlink) : -1;
-    if (ret != 0 && orig_symlink && refused_in_repaired_dir(AT_FDCWD, newlink)) ret = orig_symlink(newtarget, newlink);
+    if (ret != 0 && orig_symlink && refused_in_repaired_dir(AT_FDCWD, newlink)) {
+        ret = orig_symlink(newtarget, newlink);
+        repaired_dirs_done();
+    }
     return ret;
 }
 
@@ -641,7 +710,10 @@ int symlinkat(const char *target, int newdirfd, const char *linkpath) {
     const char *newlink = (linkpath && linkpath[0] == '/') ? rewrite_path(linkpath, pbuf, sizeof(pbuf)) : linkpath;
     const char *newtarget = (target && target[0] == '/') ? rewrite_path(target, tbuf, sizeof(tbuf)) : target;
     int ret = orig_symlinkat ? orig_symlinkat(newtarget, newdirfd, newlink) : -1;
-    if (ret != 0 && orig_symlinkat && refused_in_repaired_dir(newdirfd, newlink)) ret = orig_symlinkat(newtarget, newdirfd, newlink);
+    if (ret != 0 && orig_symlinkat && refused_in_repaired_dir(newdirfd, newlink)) {
+        ret = orig_symlinkat(newtarget, newdirfd, newlink);
+        repaired_dirs_done();
+    }
     return ret;
 }
 
@@ -655,7 +727,10 @@ int linkat(int olddirfd, const char *oldpath, int newdirfd, const char *newpath,
     const char *rold = (oldpath && oldpath[0] == '/') ? rewrite_path(oldpath, obuf, sizeof(obuf)) : oldpath;
     const char *rnew = (newpath && newpath[0] == '/') ? rewrite_path(newpath, nbuf, sizeof(nbuf)) : newpath;
     int ret = orig_linkat ? orig_linkat(olddirfd, rold, newdirfd, rnew, flags) : -1;
-    if (ret != 0 && orig_linkat && refused_in_repaired_dir(newdirfd, rnew)) ret = orig_linkat(olddirfd, rold, newdirfd, rnew, flags);
+    if (ret != 0 && orig_linkat && refused_in_repaired_dir(newdirfd, rnew)) {
+        ret = orig_linkat(olddirfd, rold, newdirfd, rnew, flags);
+        repaired_dirs_done();
+    }
     if (ret != 0 && (errno == EXDEV || errno == EPERM || errno == EACCES || errno == ENOTSUP || errno == ENOSYS)) {
         ret = ddnatv_emulate_hardlinkat(olddirfd, rold, newdirfd, rnew);
     }
@@ -700,9 +775,18 @@ int futimesat(int dirfd, const char *pathname, const struct timeval times[2]) {
     return orig_futimesat ? orig_futimesat(dirfd, target, times) : -1;
 }
 
+int futimens(int fd, const struct timespec times[2]) {
+    static int (*orig_futimens)(int, const struct timespec[2]) = NULL;
+    if (!orig_futimens) orig_futimens = (int (*)(int, const struct timespec[2]))dlsym(RTLD_NEXT, "futimens");
+    return orig_futimens ? orig_futimens(fd, times) : -1;
+}
+
 int utimensat(int dirfd, const char *pathname, const struct timespec times[2], int flags) {
     static int (*orig_utimensat)(int, const char *, const struct timespec[2], int) = NULL;
     if (!orig_utimensat) orig_utimensat = (int (*)(int, const char *, const struct timespec[2], int))dlsym(RTLD_NEXT, "utimensat");
+    if (!pathname) {
+        return orig_utimensat ? orig_utimensat(dirfd, NULL, times, flags) : -1;
+    }
     DDNATV_AT_REMAP(dirfd, pathname);
     char buf[PATH_MAX];
     const char *target = (pathname && pathname[0] == '/') ? rewrite_path(pathname, buf, sizeof(buf)) : pathname;

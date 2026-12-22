@@ -41,6 +41,7 @@ static void init_ddnatv_hook(void) {
     // The SIGSYS handler answers id calls with these and cannot look them up itself
     if (app_user_mode()) load_app_ids();
     ddnatv_load_binds(getenv("DDNATV_BINDS"), getenv("DDNATV_BINDS_KERNEL"));
+    lend_repair();
     const char *mount_table = getenv("DDNATV_MOUNTINFO");
     if (mount_table && mount_table[0] == '/' && strlen(mount_table) < sizeof(g_mount_table))
         ddnatv_copy_cstr(g_mount_table, sizeof(g_mount_table), mount_table);
@@ -553,7 +554,7 @@ static void remember_proc_root_fd(int fd, const char *path) {
     pid_t pid = proc_root_pid(path, &rest);
     struct stat st;
     if (fd < 0) return;
-    if (pid <= 0 || rest[strspn(rest, "/")] != '\0' || syscall(SYS_fstat, fd, &st) != 0 || !S_ISDIR(st.st_mode)) {
+    if (pid <= 0 || rest[strspn(rest, "/")] != '\0' || call_orig_syscall(SYS_fstat, (unsigned long)fd, (unsigned long)&st, 0, 0, 0, 0) != 0 || !S_ISDIR(st.st_mode)) {
         forget_proc_root_fd(fd);
         return;
     }
@@ -574,7 +575,7 @@ static const char *proc_root_at(int dirfd, const char *rel, char *buf, size_t si
     }
     pthread_mutex_unlock(&g_proc_root_mutex);
     struct stat st;
-    if (pid <= 0 || syscall(SYS_fstat, dirfd, &st) != 0 || (unsigned long)st.st_dev != dev || (unsigned long)st.st_ino != ino) return NULL;
+    if (pid <= 0 || call_orig_syscall(SYS_fstat, (unsigned long)dirfd, (unsigned long)&st, 0, 0, 0, 0) != 0 || (unsigned long)st.st_dev != dev || (unsigned long)st.st_ino != ino) return NULL;
     // pid is the kernel's: written as /proc/./<pid>, which proc_pid_path() does not translate a second time
     if (snprintf(buf, size, "/proc/./%d/root/%s", (int)pid, rel) >= (int)size) return NULL;
     return buf;

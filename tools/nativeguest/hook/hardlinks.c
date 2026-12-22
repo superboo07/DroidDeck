@@ -411,6 +411,16 @@ static int hl_read(ddnatv_hl_table_t *t, uint64_t dev, uint64_t ino, ddnatv_hl_s
 
 // Makes a stat() result of an emulated hard link look like a real one: the inode number of the
 // original and the number of copies as the link count.
+// The group an emulated hard link's copy is in (its first copy's device and inode): 1 when it is one
+static int hl_group_of(const struct stat *st, uint64_t *dev, uint64_t *ino) {
+    if (!st || !hardlinks_maybe_any()) return 0;
+    ddnatv_hl_slot_t s;
+    if (!hl_read(g_hl_table, st->st_dev, st->st_ino, &s) || s.mtime_sec != (int64_t)st->st_mtim.tv_sec) return 0;
+    *dev = s.group_dev;
+    *ino = s.group_ino;
+    return 1;
+}
+
 static void apply_emulated_hardlink(struct stat *st) {
     if (!st || !hardlinks_maybe_any()) return;
     ddnatv_hl_slot_t s;
@@ -505,11 +515,17 @@ static void present_owner_as_root(uid_t *uid, gid_t *gid) {
     if (gid && *gid == app_gid) *gid = 0;
 }
 
-// What the stat() family returns: emulated hard links as real ones, the app's files as root's.
-static void apply_stat_emulation(struct stat *st) {
-    if (!st) return;
+// What the stat() family returns: emulated hard links as real ones, the app's files as root's. The
+// file is `path` relative to `dirfd`, or the file dirfd when path is NULL (-1 and NULL: not known), asked for with
+// `flags`. 0, or -1 and errno.
+static int apply_stat_emulation(struct stat *st, int dirfd, const char *path, int flags) {
+    if (!st) return 0;
+    if (lent_present_stat(st, dirfd, path, flags) != 0) return -1;
+    struct stat kernel = *st;
     apply_emulated_hardlink(st);
     present_owner_as_root(&st->st_uid, &st->st_gid);
+    owner_recorded(&kernel, dirfd, path, &st->st_uid, &st->st_gid);
+    return 0;
 }
 
 static int real_fstatat(int dirfd, const char *path, struct stat *st, int flags) {
@@ -562,41 +578,9 @@ static int ddnatv_emulate_hardlinkat(int olddirfd, const char *rold, int newdirf
         errno = EPERM;
         return -1;
     }
+    if (lent_present_stat(&st, olddirfd, rold, 0) != 0) return -1;
 
-    // Clean up stale dangling symlink or stale dead-process lock file at rnew
-#ifndef DDNATV_HOST_TEST
-    struct stat lst;
-    int have_lst = 0;
-    if (orig_fstatat) {
-        if (orig_fstatat(newdirfd, rnew, &lst, AT_SYMLINK_NOFOLLOW) == 0) have_lst = 1;
-    } else {
-        if (fstatat(newdirfd, rnew, &lst, AT_SYMLINK_NOFOLLOW) == 0) have_lst = 1;
-    }
-    if (have_lst) {
-        if (S_ISLNK(lst.st_mode)) {
-            unlinkat(newdirfd, rnew, 0);
-        } else if (strstr(rnew, ".lock")) {
-            static int (*orig_openat)(int, const char *, int, ...) = NULL;
-            if (!orig_openat) orig_openat = (int (*)(int, const char *, int, ...))dlsym(RTLD_NEXT, "openat");
-            int rfd = orig_openat ? orig_openat(newdirfd, rnew, O_RDONLY | O_CLOEXEC)
-                                  : openat(newdirfd, rnew, O_RDONLY | O_CLOEXEC);
-            if (rfd >= 0) {
-                char pbuf[32] = {0};
-                ssize_t pr = read(rfd, pbuf, sizeof(pbuf) - 1);
-                close(rfd);
-                if (pr > 0) {
-                    pid_t lpid = (pid_t)atoi(pbuf);
-                    if (lpid > 0 && kill(lpid, 0) == -1 && errno == ESRCH) {
-                        unlinkat(newdirfd, rnew, 0);
-                    }
-                } else {
-                    unlinkat(newdirfd, rnew, 0);
-                }
-            }
-        }
-    }
-#endif
-
+    // a name already there stays: link() gives EEXIST for it (O_EXCL below), whatever it is
 #ifdef DDNATV_HOST_TEST
     int fd_new = openat(newdirfd, rnew, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, st.st_mode & 0777);
     if (fd_new < 0) return -1;
@@ -671,6 +655,12 @@ static int ddnatv_emulate_hardlinkat(int olddirfd, const char *rold, int newdirf
     }
 
     register_emulated_hardlink(&st, &st_new);
+#ifndef DDNATV_HOST_TEST
+    // the copy is the same file: it has the owner kept for it (owners.c)
+    uid_t kept_uid;
+    gid_t kept_gid;
+    if (owner_recorded(&st, olddirfd, rold, &kept_uid, &kept_gid)) owner_record(&st_new, newdirfd, rnew, kept_uid, kept_gid, 1);
+#endif
     return 0;
 }
 

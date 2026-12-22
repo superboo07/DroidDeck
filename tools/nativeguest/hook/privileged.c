@@ -91,12 +91,71 @@ __attribute__((constructor(102))) static void find_translator_files(void) {
     if (g_kept_fd_count == 0) g_no_translator = 1;
 }
 
-int chown(const char *pathname, uid_t owner, gid_t group) { (void)pathname; (void)owner; (void)group; return 0; }
-int fchown(int fd, uid_t owner, gid_t group) { (void)fd; (void)owner; (void)group; return 0; }
-int lchown(const char *pathname, uid_t owner, gid_t group) { (void)pathname; (void)owner; (void)group; return 0; }
+// The file must be there, and an owner the stat() family already shows is no change. In app user
+// mode the kernel decides the rest, as for any user. As root, any other owner is kept beside the file
+// (owners.c): no app may give a file to another user, which needs CAP_CHOWN. Where none can be kept
+// (storage without attributes, FIFOs and sockets) the call succeeds and changes nothing, as package managers and
+// tar need of root.
+static int chown_once(int dirfd, const char *pathname, uid_t owner, gid_t group, int flags, int locked) {
+    char buf[PATH_MAX];
+    const char *target = pathname;
+    if (pathname && pathname[0] == '/')
+        target = ((flags & AT_SYMLINK_NOFOLLOW) ? rewrite_path : rewrite_path_follow)(pathname, buf, sizeof(buf));
+    if (!target) target = "";
+    struct stat st;
+    if (call_orig_syscall(SYS_newfstatat, (unsigned long)dirfd, (unsigned long)target, (unsigned long)&st,
+                          (unsigned long)(flags & (AT_SYMLINK_NOFOLLOW | AT_EMPTY_PATH)), 0, 0) != 0)
+        return -1;
+    uid_t base_uid = st.st_uid, uid;
+    gid_t base_gid = st.st_gid, gid;
+    present_owner_as_root(&base_uid, &base_gid);
+    if (!owner_recorded(&st, dirfd, target, &uid, &gid)) {
+        uid = base_uid;
+        gid = base_gid;
+    }
+    uid_t want_uid = owner == (uid_t)-1 ? uid : owner;
+    gid_t want_gid = group == (gid_t)-1 ? gid : group;
+    if (want_uid == uid && want_gid == gid) return 0;
+    if (app_user_mode())
+        return (int)call_orig_syscall(SYS_fchownat, (unsigned long)dirfd, (unsigned long)target, owner, group,
+                                      (unsigned long)flags, 0);
+    // -2: again under the lock, as another may be changing the user or the group that this call leaves
+    if (!locked) return -2;
+    int keep = want_uid != base_uid || want_gid != base_gid;
+    return owner_record(&st, dirfd, target, want_uid, want_gid, keep);
+}
+
+static int chown_at(int dirfd, const char *pathname, uid_t owner, gid_t group, int flags) {
+    int ret = chown_once(dirfd, pathname, owner, group, flags, 0);
+    if (ret != -2) return ret;
+    // not without the lock for want of descriptors: another's change could be lost
+    ret = lend_lock() || !lent_exhausted(errno) ? chown_once(dirfd, pathname, owner, group, flags, 1) : -1;
+    lend_unlock();
+    return ret;
+}
+
+int chown(const char *pathname, uid_t owner, gid_t group) {
+    if (!pathname) {
+        errno = EFAULT;
+        return -1;
+    }
+    return chown_at(AT_FDCWD, pathname, owner, group, 0);
+}
+int fchown(int fd, uid_t owner, gid_t group) { return chown_at(fd, "", owner, group, AT_EMPTY_PATH); }
+int lchown(const char *pathname, uid_t owner, gid_t group) {
+    if (!pathname) {
+        errno = EFAULT;
+        return -1;
+    }
+    return chown_at(AT_FDCWD, pathname, owner, group, AT_SYMLINK_NOFOLLOW);
+}
 int fchownat(int dirfd, const char *pathname, uid_t owner, gid_t group, int flags) {
     DDNATV_AT_REMAP(dirfd, pathname);
-    (void)dirfd; (void)pathname; (void)owner; (void)group; (void)flags; return 0;
+    if (!pathname) {
+        errno = EFAULT;
+        return -1;
+    }
+    return chown_at(dirfd, pathname, owner, group, flags);
 }
 int chroot(const char *path) { (void)path; return 0; }
 
@@ -106,7 +165,6 @@ int mkfifoat(int dirfd, const char *pathname, mode_t mode);
 
 int mknodat(int dirfd, const char *pathname, mode_t mode, dev_t dev) {
     DDNATV_AT_REMAP(dirfd, pathname);
-    (void)dev;
     if (!pathname) {
         errno = EFAULT;
         return -1;
@@ -129,7 +187,10 @@ int mknodat(int dirfd, const char *pathname, mode_t mode, dev_t dev) {
     if (S_ISFIFO(mode)) {
         return mkfifoat(dirfd, target, mode);
     }
-    return 0;
+    if (S_ISSOCK(mode)) return (int)call_orig_syscall(SYS_mknodat, (unsigned long)dirfd, (unsigned long)target, mode, dev, 0, 0);
+    // a device needs CAP_MKNOD, which no app has: refused as for any user who is not root
+    errno = EPERM;
+    return -1;
 }
 
 int mknod(const char *pathname, mode_t mode, dev_t dev) {
@@ -592,6 +653,14 @@ long syscall(long number, ...) {
     }
 #endif
 
+    if (number == SYS_fchmod) return (long)fchmod((int)arg1, (mode_t)arg2);
+    if (number == SYS_fstat || number == SYS_newfstatat) {
+        long ret = call_orig_syscall(number, arg1, arg2, arg3, arg4, 0, 0);
+        if (ret == 0 && number == SYS_fstat) ret = lent_present_stat((struct stat *)arg2, (int)arg1, NULL, 0);
+        else if (ret == 0) ret = lent_present_stat((struct stat *)arg3, (int)arg1, (const char *)arg2, (int)arg4);
+        return ret;
+    }
+
 #ifdef __NR_landlock_create_ruleset
     if (number == __NR_landlock_create_ruleset) {
         return (long)landlock_create_ruleset((const void *)arg1, (size_t)arg2, (uint32_t)arg3);
@@ -761,6 +830,11 @@ long syscall(long number, ...) {
 #if defined(__NR_symlinkat)
         if (number == __NR_symlinkat) {
             return (long)symlinkat((const char *)arg1, (int)arg2, (const char *)arg3);
+        }
+#endif
+#if defined(__NR_mknodat)
+        if (number == __NR_mknodat) {
+            return (long)mknodat((int)arg1, (const char *)arg2, (mode_t)arg3, (dev_t)arg4);
         }
 #endif
 #if defined(__NR_fchmodat)
