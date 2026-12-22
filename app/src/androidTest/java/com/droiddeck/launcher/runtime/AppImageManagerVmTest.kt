@@ -22,7 +22,7 @@ class AppImageManagerVmTest {
     private fun guestStat(file: File): String {
         // Android's own stat gives no nanoseconds before
         org.junit.Assume.assumeTrue(android.os.Build.VERSION.SDK_INT >= 29)
-        val process = ProcessBuilder("/system/bin/stat", "-Lc", "%s %y", file.path).apply { environment()["TZ"] = "UTC0" }.redirectErrorStream(true).start()
+        val process = ProcessBuilder("/system/bin/stat", "-Lc", "%s %y %i", file.path).apply { environment()["TZ"] = "UTC0" }.redirectErrorStream(true).start()
         return process.inputStream.bufferedReader().readText().trim().also { assertEquals(it, 0, process.waitFor()) }
     }
 
