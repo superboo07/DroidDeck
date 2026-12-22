@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
@@ -20,6 +21,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"strconv"
 	"sync"
 	"syscall"
 	"unsafe"
@@ -206,7 +208,8 @@ func main() {
 	case "moves":
 		// two threads change folder at once; ".." is then of the path the one that came last gave
 		wrong := 0
-		for i := 0; i < 8000; i++ {
+		times, _ := strconv.Atoi(os.Args[4])
+		for i := 0; i < times; i++ {
 			var done sync.WaitGroup
 			for _, dir := range os.Args[2:4] {
 				done.Add(1)
@@ -350,8 +353,12 @@ class NativeHookGoPhonePathsTest(unittest.TestCase):
         bridge = self.both_paths()
         (self.base / "b/deep").mkdir(exist_ok=True)
         (self.base / "b/deep/in-deep").touch()
-        result = self.stat(bridge, "moves", f"{DOCS}/sub", "/root/Storage/sub/deep")
+        result = self.stat(bridge, "moves", f"{DOCS}/sub", "/root/Storage/sub/deep", "8000")
         self.assertEqual(result.stdout.split(), ["0"], result)
+        # the first change of a program, which reads the folders as well
+        with ThreadPoolExecutor(4) as pool:
+            first = pool.map(lambda _: self.stat(bridge, "moves", f"{DOCS}/sub", "/root/Storage/sub/deep", "1").stdout, range(200))
+            self.assertEqual({r.strip() for r in first}, {"0"})
 
     def test_dot_dot_from_a_descriptor_given_to_the_other_path(self):
         bridge = self.both_paths()

@@ -1902,15 +1902,17 @@ static i64 handle(const struct gosys_hdr *h, u32 *held, i64 nr, i64 *a) {
     case NR_INOTIFY_ADD_WATCH:
         return with_paths(h, held, nr, a, 1, -1);
     case NR_FCHDIR: {
-        struct ph_state *st = ph(h);
+        // read before the lock is taken, which is not taken while the folders are not known
+        struct ph_state *st = ph_get(h, take_slot(h, held) + SLOT_ENV);
         int moving = ph_moving(st);
         i64 r = sc(nr, a0, a1, a2, a3, a4, a5);
-        if (r == 0 && st && __atomic_load_n(&st->known, __ATOMIC_ACQUIRE) == 2) ph_moved(st, (u64)a0 < PH_VIA_FDS ? st->fd_via[a0] : 0);
+        if (r == 0 && st) ph_moved(st, (u64)a0 < PH_VIA_FDS ? st->fd_via[a0] : 0);
         ph_moving_end(st, moving);
         return r;
     }
     case NR_CHDIR: {
-        struct ph_state *st = ph(h);
+        // read before the lock is taken, which is not taken while the folders are not known
+        struct ph_state *st = ph_get(h, take_slot(h, held) + SLOT_ENV);
         int moving = ph_moving(st);
         i64 r = with_paths(h, held, nr, a, 0, -1);
         ph_moving_end(st, moving);
