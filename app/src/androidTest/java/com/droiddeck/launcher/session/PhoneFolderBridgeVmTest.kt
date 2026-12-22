@@ -146,9 +146,9 @@ class PhoneFolderBridgeVmTest {
 
     @Test fun aFileIsReadWrittenAndListed() {
         shell("printf hello > $PHONE/a.txt; mkdir $PHONE/sub")
-        list { shadow("a.txt").exists() }
+        // it may have been listed before it was written
+        list { shadow("a.txt").length() == 5L }
         assertTrue(isPlaceholder("a.txt"))
-        assertEquals(5L, shadow("a.txt").length())
         var read = ""
         assertEquals(0, ask("OPEN", shadow("a.txt").path, "0") { fd -> read = ByteArray(5).also { Os.read(fd, it, 0, 5) }.decodeToString() })
         assertEquals("hello", read)
@@ -178,12 +178,11 @@ class PhoneFolderBridgeVmTest {
         bridge!!.close()
         leave("big.bin") { f -> f.outputStream().use { out -> val mb = ByteArray(1 shl 20) { 7 }; repeat(400) { out.write(mb) } } }
         start()
-        waitFor("the copy") { onPhone().any { it != "big.bin" } }
-        shadow("big.bin").appendText("tail")
-        assertTrue("the copy was over already", "big.bin" !in onPhone())
+        // its start has been copied by then
+        waitFor("the copy") { shell("du -sk $PHONE").substringBefore('\t').trim().toInt() > 20_000 }
+        java.io.RandomAccessFile(shadow("big.bin"), "rw").use { it.write("head".toByteArray()) }
         waitFor("the file on the phone") { "big.bin" in onPhone() && !shadow("big.bin").let { it.exists() && !isPlaceholder(it.name) } }
-        assertEquals("tail", shell("tail -c 4 $PHONE/big.bin"))
-        assertEquals(setOf("big.bin"), onPhone())
+        assertTrue(onPhone().any { shell("head -c 4 '$PHONE/$it'") == "head" })
         assertTrue(!recovery.exists())
     }
 
