@@ -6,6 +6,7 @@ import android.net.LocalSocket
 import android.net.LocalSocketAddress
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
 import androidx.activity.ComponentActivity
@@ -49,6 +50,7 @@ class PhoneFolderBridgeVmTest {
         openAll(base)
         base.deleteRecursively()
         recovery.deleteRecursively()
+        File(context.filesDir, "phonefolders.retired").deleteRecursively()
         recovery.parentFile!!.mkdirs()
         File(context.filesDir, "phonefolders.journal").delete()
         start()
@@ -75,8 +77,9 @@ class PhoneFolderBridgeVmTest {
             activity.activityResultRegistry.register("tree", ActivityResultContracts.OpenDocumentTree()) { picked = it }
                 .launch(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:$NAME"))
         }
-        for (label in listOf("use this folder", "allow")) {
-            val button = device.wait(Until.findObject(By.text(Pattern.compile(label, Pattern.CASE_INSENSITIVE)).enabled(true)), 15_000)
+        // Android 10 names the folder on the button, and Android before it asks nothing more
+        for (label in listOf("use this folder|allow access to.*|select") + if (android.os.Build.VERSION.SDK_INT >= 29) listOf("allow") else emptyList()) {
+            val button = device.wait(Until.findObject(By.text(Pattern.compile(label, Pattern.CASE_INSENSITIVE or Pattern.DOTALL)).enabled(true)), 15_000)
             assertNotNull("no \"$label\" in the picker", button)
             button.click()
         }
@@ -152,6 +155,7 @@ class PhoneFolderBridgeVmTest {
         var read = ""
         assertEquals(0, ask("OPEN", shadow("a.txt").path, "0") { fd -> read = ByteArray(5).also { Os.read(fd, it, 0, 5) }.decodeToString() })
         assertEquals("hello", read)
+        list { shadow("sub").isDirectory }
         assertEquals(0, ask("OPEN", shadow("sub/new.txt").path, "${OsConstants.O_WRONLY or OsConstants.O_CREAT}") { fd ->
             Os.write(fd, "made".toByteArray(), 0, 4)
         })
@@ -182,7 +186,7 @@ class PhoneFolderBridgeVmTest {
         waitFor("the copy") { shell("du -sk $PHONE").substringBefore('\t').trim().toInt() > 20_000 }
         java.io.RandomAccessFile(shadow("big.bin"), "rw").use { it.write("head".toByteArray()) }
         waitFor("the file on the phone") { "big.bin" in onPhone() && !shadow("big.bin").let { it.exists() && !isPlaceholder(it.name) } }
-        assertEquals("head", shell("head -c 4 $PHONE/big.bin"))
+        assertEquals("head", shell("dd if=$PHONE/big.bin bs=4 count=1 2>/dev/null"))
         assertEquals(setOf("big.bin"), onPhone())
         assertTrue(!recovery.exists())
     }
@@ -216,6 +220,130 @@ class PhoneFolderBridgeVmTest {
         for (name in names) assertEquals(name, last[name] ?: "00000000", shell("cat $PHONE/$name"))
         bridge!!.close()
         assertTrue(!recovery.exists())
+    }
+
+    @Test fun aFileIsMadeInAFolderThatWasNotListedYet() {
+        shell("mkdir -p $PHONE/a/b")
+        assertEquals(0, ask("OPEN", shadow("a/b/new.txt").path, "${OsConstants.O_WRONLY or OsConstants.O_CREAT}"))
+        assertTrue(isPlaceholder("a/b/new.txt"))
+        assertEquals(0, ask("MKDIR", shadow("a/b/made").path))
+        assertTrue(shadow("a/b/made").isDirectory)
+    }
+
+    @Test fun aNewFileStaysListedWhileTheFolderIsListedAgain() {
+        // a folder that takes a while to list, listed again and again as when the phone tells of changes
+        shell("cd $PHONE; i=0; while [ \$i -lt 1500 ]; do : > old\$i; i=\$((i+1)); done")
+        val root = PhoneFolderBridge::class.java.getDeclaredField("roots").apply { isAccessible = true }.get(bridge).let { (it as Map<*, *>).values.single()!! }
+        val again = PhoneFolderBridge::class.java.getDeclaredMethod("refreshListed", root.javaClass).apply { isAccessible = true }
+        val gone = java.util.Collections.synchronizedSet(HashSet<String>())
+        val made = java.util.Collections.synchronizedList(ArrayList<String>())
+        val done = java.util.concurrent.atomic.AtomicBoolean()
+        val looking = Thread {
+            while (!done.get()) for (name in synchronized(made) { made.toList() }) if (!shadow(name).exists()) gone += name
+        }.apply { start() }
+        val listings = java.util.concurrent.atomic.AtomicInteger()
+        val listing = Thread { while (!done.get()) { again.invoke(bridge, root); listings.incrementAndGet() } }.apply { start() }
+        (0 until 4).map { t ->
+            Thread {
+                for (i in 0 until 60) {
+                    val name = "n$t-$i.txt"
+                    if (ask("OPEN", shadow(name).path, "${OsConstants.O_WRONLY or OsConstants.O_CREAT}") == 0) made += name
+                }
+            }.apply { start() }
+        }.forEach { it.join() }
+        Thread.sleep(500)
+        done.set(true)
+        looking.join()
+        listing.join()
+        assertTrue("listed ${listings.get()} times", listings.get() >= 3)
+        assertEquals(240, made.size)
+        assertEquals(emptySet<String>(), gone.toSet())
+    }
+
+    @Test fun aFolderIsNotRemovedWithWhatAnotherAppJustPutInIt() {
+        for (i in 0 until 150) assertEquals(0, ask("MKDIR", shadow("d$i").path))
+        // the other app goes over the folders again and again while they are removed
+        val wrote = java.util.Collections.synchronizedSet(HashSet<Int>())
+        val others = (0 until 4).map { t ->
+            Thread {
+                shell("n=0; while [ \$n -lt 3000 ] && [ ! -e $PHONE/stop ]; do i=\$(((n*37+$t*41)%150)); n=\$((n+1)); [ \$((RANDOM%25)) = 0 ] && : 2>/dev/null > $PHONE/d\$i/file && echo \$i; done")
+                    .lines().filter { it.isNotEmpty() }.forEach { wrote += it.toInt() }
+            }.apply { start() }
+        }
+        val removed = HashSet<Int>()
+        for (i in (0 until 150).shuffled(java.util.Random(1))) when (val e = ask("RMDIR", shadow("d$i").path)) {
+            0 -> removed += i
+            else -> assertEquals("d$i", OsConstants.ENOTEMPTY, e)
+        }
+        shell(": > $PHONE/stop")
+        others.forEach { it.join() }
+        assertTrue("none was written", wrote.isNotEmpty())
+        assertEquals("removed with a file in them", emptySet<Int>(), wrote.toSet() intersect removed)
+        val there = shell("ls -d $PHONE/d*/file 2>/dev/null").lines().filter { it.isNotEmpty() }.size
+        assertEquals("folders that are there, all with their file", 150 - removed.size, there)
+        assertTrue(onPhone().none { it.startsWith(".dd-") })
+    }
+
+    @Test fun whatProgramsMakeInAFolderIsNotRemovedWithIt() {
+        val lost = java.util.Collections.synchronizedList(ArrayList<String>())
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+        var kept = 0
+        for (i in 0 until 120) {
+            assertEquals(0, ask("MKDIR", shadow("d$i").path))
+            assertEquals(0, ask("MKDIR", shadow("empty$i").path))
+            val together = java.util.concurrent.CyclicBarrier(3)
+            val made = pool.submit<Int> { together.await(); Thread.sleep((i % 6).toLong()); ask("OPEN", shadow("d$i/file").path, "${OsConstants.O_WRONLY or OsConstants.O_CREAT}") { Os.write(it, "kept".toByteArray(), 0, 4) } }
+            val removed = pool.submit<Int> { together.await(); if (i % 2 == 0) ask("RMDIR", shadow("d$i").path) else ask("RENAME", shadow("empty$i").path, shadow("d$i").path) }
+            together.await()
+            if (made.get() == 0) {
+                kept++
+                if (shell("cat $PHONE/d$i/file") != "kept") lost += "d$i, removed: ${removed.get()}"
+            }
+            removed.get()
+        }
+        pool.shutdown()
+        assertEquals(emptyList<String>(), lost.toList())
+        assertTrue("$kept made", kept > 0)
+        assertTrue(onPhone().none { it.startsWith(".dd-") })
+    }
+
+    @Test fun aFileThatIsReplacedIsThereAllTheWhile() {
+        assertEquals(0, ask("OPEN", shadow("config").path, "${OsConstants.O_WRONLY or OsConstants.O_CREAT}"))
+        val done = java.util.concurrent.atomic.AtomicBoolean()
+        val missing = java.util.concurrent.atomic.AtomicInteger()
+        val reader = Thread { while (!done.get()) if (ask("OPEN", shadow("config").path, "0") != 0) missing.incrementAndGet() }.apply { start() }
+        repeat(100) {
+            assertEquals(0, ask("OPEN", shadow("config.new").path, "${OsConstants.O_WRONLY or OsConstants.O_CREAT}"))
+            assertEquals(0, ask("RENAME", shadow("config.new").path, shadow("config").path))
+        }
+        done.set(true)
+        reader.join()
+        assertEquals(0, missing.get())
+    }
+
+    @Test fun whatAProgramWroteLateIsKeptWhenTheAppWasStopped() {
+        bridge!!.close()
+        val dir = File(context.filesDir, "phonefolders.retired/one").apply { mkdirs() }
+        val same = File(context.filesDir, "phonefolders.retired/two").apply { mkdirs() }
+        File(dir, "file").writeText("written late")
+        File(dir, "info").writeText("5\t1\t0\t$NAME\tsub/late.txt")
+        File(same, "file").writeText("done")
+        val times = ParcelFileDescriptor.open(File(same, "file"), ParcelFileDescriptor.MODE_READ_ONLY).use { NativeFiles.times(it.fd)!! }
+        File(same, "info").writeText("4\t${times[0]}\t${times[1]}\t$NAME\tdone.txt")
+        start()
+        assertEquals("written late", File(recovery, "$NAME/sub/late.txt").readText())
+        assertEquals(listOf("late.txt"), recovery.walkTopDown().filter { it.isFile }.map { it.name }.toList())
+        assertTrue(File(context.filesDir, "phonefolders.retired").list()!!.isEmpty())
+    }
+
+    @Test fun aFolderSetAsideToBeRemovedComesBackWhenTheAppWasStopped() {
+        bridge!!.close()
+        shell("mkdir $PHONE/.dd-rename-x; printf kept > $PHONE/.dd-rename-x/file")
+        File(context.filesDir, "phonefolders.journal").writeText(listOf(base.list()!!.single(), "REMOVING", ".dd-rename-x", "", "", "folder", "folder").joinToString("\t") + "\n")
+        start()
+        assertEquals("kept", shell("cat $PHONE/folder/file"))
+        assertEquals(setOf("folder"), onPhone())
+        assertEquals("", File(context.filesDir, "phonefolders.journal").readText())
     }
 
     @Test fun aRescueStoppedAfterItsCopyGotItsNameMakesNoSecond() {
@@ -306,15 +434,18 @@ class PhoneFolderBridgeVmTest {
         val before = (0 until 300).associate { "f$it" to inode("f$it") }
         shell("for f in $PHONE/f*; do printf yy >> \$f; done")
         var replaced = 0
+        // two descriptors for each, of half of those an app may have
+        val most = File("/proc/self/limits").readLines().first { it.startsWith("Max open files") }.split(Regex("\\s{2,}"))[1].toInt() / 4 - 8
         for ((name, first) in before) {
+            if (replaced >= most) break
             assertEquals(0, ask("REFRESH", shadow(name).path))
             assertEquals(3L, shadow(name).length())
             if (inode(name) != first) replaced++
             assertEquals(name, first, shown(inode(name)))
         }
-        assertTrue("$replaced replaced", replaced >= 300 - 256)
+        assertTrue("$replaced replaced", replaced >= minOf(300 - 256, most))
         // one that was replaced stays
-        val after = before.keys.associateWith { inode(it) }.filter { (name, now) -> now != before[name] }
+        val after = before.keys.take(minOf(300, most)).associateWith { inode(it) }.filter { (name, now) -> now != before[name] }
         shell("for f in $PHONE/f*; do printf z >> \$f; done")
         for ((name, now) in after) {
             assertEquals(0, ask("REFRESH", shadow(name).path))
