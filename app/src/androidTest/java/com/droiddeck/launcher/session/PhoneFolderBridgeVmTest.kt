@@ -219,6 +219,18 @@ class PhoneFolderBridgeVmTest {
         assertEquals("", File(context.filesDir, "phonefolders.journal").readText())
     }
 
+    @Test fun aRenameThatMayNotReplaceKeepsBothFiles() {
+        shell("printf new > $PHONE/a.txt")
+        list { shadow("a.txt").exists() }
+        // made by another app, and not in the shadow tree yet
+        shell("printf older > $PHONE/b.txt")
+        assertEquals(OsConstants.EEXIST, ask("RENAME_NOREPLACE", shadow("a.txt").path, shadow("b.txt").path))
+        assertEquals("new", shell("cat $PHONE/a.txt"))
+        assertEquals("older", shell("cat $PHONE/b.txt"))
+        assertEquals(0, ask("RENAME_NOREPLACE", shadow("a.txt").path, shadow("c.txt").path))
+        assertEquals(setOf("b.txt", "c.txt"), onPhone())
+    }
+
     @Test fun aRenameOverWhatCannotBeMovedAwayKeepsItUntilItCan() {
         shell("printf new > $PHONE/a.txt; printf older > $PHONE/b.txt")
         list { shadow("a.txt").exists() && shadow("b.txt").exists() }
