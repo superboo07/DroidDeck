@@ -96,8 +96,12 @@ class PhoneFolderBridgeVmTest {
         tree = mounts.first().shadow
     }
 
-    private fun ask(vararg fields: String, use: (FileDescriptor) -> Unit = {}): Int = LocalSocket().use { s ->
+    private fun ask(vararg fields: String, use: (FileDescriptor) -> Unit = {}): Int = askIn(null, *fields, use = use)
+
+    /** [ask] with the names "@name" in the open folder [folder]. */
+    private fun askIn(folder: FileDescriptor?, vararg fields: String, use: (FileDescriptor) -> Unit = {}): Int = LocalSocket().use { s ->
         s.connect(LocalSocketAddress(bridge!!.socketName))
+        folder?.let { s.setFileDescriptorsForSend(Array(fields.count { f -> f.startsWith("@") }) { _ -> it }) }
         s.outputStream.write((fields.joinToString("\t") + "\n").toByteArray())
         val answer = StringBuilder()
         while (true) {
@@ -401,6 +405,31 @@ class PhoneFolderBridgeVmTest {
         assertEquals("", File(context.filesDir, "phonefolders.journal").readText())
     }
 
+    @Test fun aChangeIsMadeInTheFolderThatIsOpenWhateverHasItsName() {
+        shell("mkdir $PHONE/a $PHONE/b; printf mine > $PHONE/a/f; printf other > $PHONE/b/f")
+        list { shadow("a").exists() && shadow("b").exists() }
+        for (d in listOf("a", "b")) assertEquals(0, ask("LIST", shadow(d).path))
+        val folder = Os.open(shadow("a").path, OsConstants.O_RDONLY, 0)
+        try {
+            for ((from, to) in listOf("a" to "c", "b" to "a", "c" to "b")) assertEquals(0, ask("RENAME", shadow(from).path, shadow(to).path))
+            assertEquals(0, askIn(folder, "OPEN", "@new", "${OsConstants.O_WRONLY or OsConstants.O_CREAT}") { Os.write(it, "x".toByteArray(), 0, 1) })
+            assertEquals(0, askIn(folder, "MKDIR", "@d"))
+            assertEquals(0, askIn(folder, "RENAME", "@f", "@g"))
+            assertEquals("d g new", shell("ls $PHONE/b").split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" "))
+            assertEquals("mine", shell("cat $PHONE/b/g"))
+            assertEquals("f", shell("ls $PHONE/a").trim())
+            assertEquals("other", shell("cat $PHONE/a/f"))
+            assertEquals(0, askIn(folder, "UNLINK", "@g"))
+            assertEquals(0, ask("RENAME", shadow("b/new").path, shadow("new").path))
+            assertEquals(0, askIn(folder, "RMDIR", "@d"))
+            assertEquals(0, ask("RMDIR", shadow("b").path))
+            assertEquals(OsConstants.ENOENT, askIn(folder, "MKDIR", "@late"))
+        } finally {
+            Os.close(folder)
+        }
+        assertEquals(setOf("a", "new"), onPhone())
+    }
+
     @Test fun aRenameThatMayNotReplaceKeepsBothFiles() {
         shell("printf new > $PHONE/a.txt")
         list { shadow("a.txt").exists() }
@@ -467,6 +496,81 @@ class PhoneFolderBridgeVmTest {
         assertEquals(before, shown(inode("save.dat")))
         assertEquals(10L, shadow("save.dat").length())
         assertEquals("newer save", shell("cat $PHONE/save.dat"))
+    }
+
+    /** phone_file's state */
+    private fun state(inode: Long): Long {
+        val table = ByteBuffer.wrap(File(base.path + ".ids").readBytes()).order(ByteOrder.LITTLE_ENDIAN)
+        var slot = PhoneFolderIds.fileSlotOf(inode)
+        while (true) {
+            val at = PhoneFolderIds.SLOTS * 16 + slot * 32
+            val key = table.getLong(at)
+            if (key == 0L) return 0
+            if (key == inode && table.getLong(at + 8) == Os.stat(tree.path).st_dev) return table.getLong(at + 24)
+            slot = (slot + 1) % PhoneFolderIds.FILES
+        }
+    }
+
+    private val writeNew = "${OsConstants.O_WRONLY or OsConstants.O_CREAT}"
+
+    @Test fun whatAProgramWritesIsSeenWhenItIsAskedFor() {
+        var held: FileDescriptor? = null
+        assertEquals(0, ask("OPEN", shadow("save.dat").path, writeNew) { held = Os.dup(it) })
+        assertEquals(PhoneFolderIds.WRITING, state(inode("save.dat")))
+        for (n in 1L..200L) {
+            Os.write(held!!, ByteArray(3), 0, 3)
+            assertEquals(0, ask("REFRESH", shadow("save.dat").path))
+            assertEquals(3 * n, shadow("save.dat").length())
+        }
+        // left alone for longer than it is followed, and written again
+        Thread.sleep(6500)
+        Os.write(held!!, ByteArray(3), 0, 3)
+        assertEquals(PhoneFolderIds.WRITING, state(inode("save.dat")))
+        assertEquals(0, ask("REFRESH", shadow("save.dat").path))
+        assertEquals(603L, shadow("save.dat").length())
+        Os.close(held!!)
+    }
+
+    @Test fun aFileAnotherAppPutInPlaceOfAWrittenOneIsTheOneSeen() {
+        var held: FileDescriptor? = null
+        assertEquals(0, ask("OPEN", shadow("save.dat").path, writeNew) { held = Os.dup(it) })
+        Os.write(held!!, ByteArray(3), 0, 3)
+        shell("printf 'another file' > $PHONE/new; mv $PHONE/new $PHONE/save.dat")
+        assertEquals(0, ask("REFRESH", shadow("save.dat").path))
+        assertEquals(12L, shadow("save.dat").length())
+        Os.write(held!!, ByteArray(3), 0, 3)
+        assertEquals(0, ask("REFRESH", shadow("save.dat").path))
+        assertEquals(12L, shadow("save.dat").length())
+        Os.close(held!!)
+    }
+
+    @Test fun theAppKeepsNoDescriptorThatWritesAProgramsFile() {
+        var file = 0L to 0L
+        assertEquals(0, ask("OPEN", shadow("save.dat").path, writeNew) { fd -> file = Os.fstat(fd).let { it.st_dev to it.st_ino } })
+        fun writing() = File("/proc/self/fd").list()!!.filter { fd ->
+            val there = runCatching { Os.stat("/proc/self/fd/$fd") }.getOrNull()
+            there != null && (there.st_dev to there.st_ino) == file && File("/proc/self/fdinfo/$fd").readLines()
+                .first { it.startsWith("flags:") }.substringAfter(':').trim().toLong(8).toInt() and OsConstants.O_ACCMODE != 0
+        }
+        // the answer is there a moment before the app has let go of what it sent. It would follow the file for 5 s.
+        val end = System.currentTimeMillis() + 2000
+        while (runCatching { writing() }.getOrDefault(listOf("")).isNotEmpty()) {
+            assertTrue("still open to be written", System.currentTimeMillis() < end)
+            Thread.sleep(20)
+        }
+    }
+
+    @Test fun aNewFileDoesNotGetTheNumberOfARemovedOne() {
+        val given = HashSet<Long>()
+        val inodes = HashSet<Long>()
+        var reused = 0
+        for (i in 0 until 60) {
+            assertEquals(0, ask("OPEN", shadow("f$i").path, writeNew))
+            if (!inodes.add(inode("f$i"))) reused++
+            assertTrue("f$i", given.add(shown(inode("f$i"))))
+            assertEquals(0, ask("UNLINK", shadow("f$i").path))
+        }
+        org.junit.Assume.assumeTrue("the storage gives no inode again", reused > 0)
     }
 
     @Test fun nothingIsTouchedWhenPlaceholdersCannotBeTold() {
