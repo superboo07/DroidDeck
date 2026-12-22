@@ -26,12 +26,15 @@ The storage PR (4634) is split into four branches. Open the PRs in this order:
 
 - [ ] Android 10 and older: a rename can overwrite a file created at that same moment
 - [ ] Check the remaining CodeRabbit findings on 4634's code
-- [ ] AppImage PR (4635): fix the merge conflict with upstream #4435, and the 13 open CodeRabbit findings that make sense
+- [x] AppImage PR (4635): closed, replaced by 4766
 - [ ] Have native speakers check the storage setting's translations
 
 # AppImages from Steam (4766)
 
-- [ ] Unpack the real files of pkgforge AppImages, not the small image in front of them: fixed and tested in the VM, not committed. Goes into 4766.
-- [ ] Without proot, let programs with no shared libraries see their own path: pkgforge AppImages (scrcpy, Ghostty, Galculator, xterm) stop with "Failed to find 'libddexec.so'". Then check that they find `/tmp` and use Linux's tools, not Android's. Its own PR, after `feat/program-cache`; 4766 can merge before or after it.
+- [x] Unpack the real files of pkgforge AppImages, not the small image in front of them: fixed, tested in the VM and pushed to 4766
+- [ ] Without proot, programs with no shared libraries now see their own path and Linux's files and tools: pkgforge AppImages (scrcpy, Ghostty, Galculator, xterm) start. Try it on a real phone, then make its own PR, after `feat/program-cache`; 4766 can merge before or after it.
+- [ ] Those programs and Go's do not see DroidDeck's mounts yet (`DDNATV_BINDS`: `/run/droiddeck`, chosen folders outside the rootfs). The apps that such a starter starts do.
 - [x] Start AppImages with proot: ARM and pkgforge AppImages start on an emulated ARM machine, not yet on a phone
 - [ ] Start an x86 AppImage with FEX and the Steam runtime installed
+- [ ] Try 4766 on a real phone, started from Steam
+- [ ] Look at CI and CodeRabbit's review of the latest push to 4766
