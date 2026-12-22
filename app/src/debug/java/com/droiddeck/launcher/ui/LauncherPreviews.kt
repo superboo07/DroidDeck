@@ -271,7 +271,6 @@ private fun BottomCompanionPackages(game: String?, allTab: Boolean = false) = Pr
 /** The Library and Stores tabs read store accounts, which load on a background thread. */
 private val storesLoaded = { com.droiddeck.launcher.stores.StoresState.accountsLoaded }
 
-@DroidDeckPreviews @Composable private fun PhoneFolderLimitPreview() = PreviewHost { PhoneFolderLimitDialog("/usr/local/bin/static-tool") {} }
 
 /** Every preview above, for the render test. Add a case when adding a preview. */
 internal val previewCases: List<PreviewCase> = portsPreviewCases + componentsPreviewCases + nexusPreviewCases + listOf(
@@ -312,7 +311,6 @@ internal val previewCases: List<PreviewCase> = portsPreviewCases + componentsPre
     PreviewCase("performance") { Performance() },
     PreviewCase("bottom-companion-game") { BottomCompanionPackages("Stardew Valley") },
     PreviewCase("bottom-companion-all") { BottomCompanionPackages(null, allTab = true) },
-    PreviewCase("phone-folder-limit") { PhoneFolderLimitPreview() },
 ) + powerPreviewCases
 
 /** A stand-in for a game's picture: sky, hills and a sun. */

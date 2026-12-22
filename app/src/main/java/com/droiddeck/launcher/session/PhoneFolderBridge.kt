@@ -69,7 +69,6 @@ class PhoneFolderBridge private constructor(
         "DDNATV_PHONE_BRIDGE=$socketName|${shadowBase.path}" + mounts.joinToString("") { "|${it.guest}=${it.shadow.name}" }
 
     private fun start() {
-        PhoneFolderLimits.reset()
         ids = try {
             PhoneFolderIds(File(shadowBase.path + ".ids"))
         } catch (e: Exception) {
