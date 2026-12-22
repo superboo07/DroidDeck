@@ -5167,4 +5167,24 @@
     <string name="phone_folder_kept">%1$s, създаден от програма в %2$s, не можа да се запази там. Той е в %3$s.</string>
     <string name="phone_folder_limit_title">Папките на телефона не са достъпни</string>
     <string name="phone_folder_limit_body">%1$s не може да отваря или записва файлове в папките на телефона, монтирани в Linux. Вижда само имената им.</string>
+    <string name="storage_access_title">Какво вижда Linux</string>
+    <string name="storage_access_none">Нищо</string>
+    <string name="storage_access_folders">Избрани</string>
+    <string name="storage_access_all">Всичко</string>
+    <string name="storage_access_none_hint">Програмите в Linux не могат да отварят нищо от хранилището на телефона.</string>
+    <string name="storage_access_folders_hint">В Linux се виждат само тези папки, на същите пътища като в Android.</string>
+    <string name="storage_access_all_hint">Linux вижда цялото хранилище на телефона в /sdcard и /root/Storage.</string>
+    <string name="storage_access_not_enforced">Не е гарантирано</string>
+    <string name="storage_access_not_enforced_hint">Достъпът до всички файлове още е включен, така че програма, която заобикаля DroidDeck, може да стигне до всичко.</string>
+    <string name="storage_access_turn_off">Изключване в Android</string>
+    <string name="storage_access_needs_all">Нужен е достъп до всички файлове</string>
+    <string name="storage_access_needs_all_hint">Android не е дал на DroidDeck достъп до всички файлове.</string>
+    <string name="storage_access_folders_proot_hint">С PRoot избраните папки се отварят само докато достъпът до всички файлове е включен.</string>
+    <string name="storage_access_allow">Разрешаване в Android</string>
+    <string name="storage_access_android">Достъп до всички файлове в Android</string>
+    <string name="storage_access_android_on">Включен</string>
+    <string name="storage_access_android_off">Изключен</string>
+    <string name="storage_access_footer">Не засяга библиотеката с игри на SD картата. Промените важат от следващата сесия.</string>
+    <string name="storage_folder_unsupported">Тази папка не може да се сподели с Linux. Изберете папка от хранилището на телефона или SD картата.</string>
+    <string name="storage_phone_folder_add">Добавяне на папка</string>
 </resources>

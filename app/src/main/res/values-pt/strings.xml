@@ -5208,4 +5208,24 @@
     <string name="phone_folder_kept">%1$s, criado por um programa em %2$s, não pôde ser salvo lá. Ele está em %3$s.</string>
     <string name="phone_folder_limit_title">Pastas do celular indisponíveis</string>
     <string name="phone_folder_limit_body">%1$s não consegue abrir nem salvar arquivos nas pastas do celular montadas no Linux. Só vê os nomes.</string>
+    <string name="storage_access_title">O que o Linux pode ver</string>
+    <string name="storage_access_none">Nada</string>
+    <string name="storage_access_folders">Escolhidas</string>
+    <string name="storage_access_all">Tudo</string>
+    <string name="storage_access_none_hint">Os programas do Linux não podem abrir nada no armazenamento do celular.</string>
+    <string name="storage_access_folders_hint">Só estas pastas aparecem no Linux, nos mesmos caminhos que o Android usa.</string>
+    <string name="storage_access_all_hint">O Linux vê todo o armazenamento do celular em /sdcard e /root/Storage.</string>
+    <string name="storage_access_not_enforced">Sem garantia</string>
+    <string name="storage_access_not_enforced_hint">O acesso a todos os arquivos ainda está ativado, então um programa que contorne o DroidDeck ainda pode acessar tudo.</string>
+    <string name="storage_access_turn_off">Desativar no Android</string>
+    <string name="storage_access_needs_all">Precisa do acesso a todos os arquivos</string>
+    <string name="storage_access_needs_all_hint">O Android não deu ao DroidDeck acesso a todos os arquivos.</string>
+    <string name="storage_access_folders_proot_hint">Com o PRoot, as pastas escolhidas só abrem enquanto o acesso a todos os arquivos está ativado.</string>
+    <string name="storage_access_allow">Permitir no Android</string>
+    <string name="storage_access_android">Acesso a todos os arquivos do Android</string>
+    <string name="storage_access_android_on">Ativado</string>
+    <string name="storage_access_android_off">Desativado</string>
+    <string name="storage_access_footer">Não afeta a biblioteca de jogos do cartão SD. As mudanças valem a partir da próxima sessão.</string>
+    <string name="storage_folder_unsupported">Esta pasta não pode ser compartilhada com o Linux. Escolha uma pasta do armazenamento do celular ou do cartão SD.</string>
+    <string name="storage_phone_folder_add">Adicionar pasta</string>
 </resources>

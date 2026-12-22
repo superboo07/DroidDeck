@@ -5136,4 +5136,24 @@
     <string name="phone_folder_kept">程序在 %2$s 中创建的 %1$s 无法保存到那里，它在 %3$s 中。</string>
     <string name="phone_folder_limit_title">无法使用手机文件夹</string>
     <string name="phone_folder_limit_body">%1$s 无法在 Linux 中挂载的手机文件夹里打开或保存文件，只能看到文件名。</string>
+    <string name="storage_access_title">Linux 可以看到的内容</string>
+    <string name="storage_access_none">无</string>
+    <string name="storage_access_folders">所选</string>
+    <string name="storage_access_all">全部</string>
+    <string name="storage_access_none_hint">Linux 程序无法打开手机存储中的任何内容。</string>
+    <string name="storage_access_folders_hint">只有这些文件夹会显示在 Linux 中，路径与 Android 相同。</string>
+    <string name="storage_access_all_hint">Linux 可在 /sdcard 和 /root/Storage 看到手机的全部存储。</string>
+    <string name="storage_access_not_enforced">未强制执行</string>
+    <string name="storage_access_not_enforced_hint">“所有文件访问权限”仍处于开启状态，因此绕过 DroidDeck 的程序仍可访问所有内容。</string>
+    <string name="storage_access_turn_off">在 Android 中关闭</string>
+    <string name="storage_access_needs_all">需要所有文件访问权限</string>
+    <string name="storage_access_needs_all_hint">Android 尚未授予 DroidDeck 所有文件访问权限。</string>
+    <string name="storage_access_folders_proot_hint">使用 PRoot 时，只有开启所有文件访问权限才能打开所选文件夹。</string>
+    <string name="storage_access_allow">在 Android 中允许</string>
+    <string name="storage_access_android">Android 的所有文件访问权限</string>
+    <string name="storage_access_android_on">已开启</string>
+    <string name="storage_access_android_off">已关闭</string>
+    <string name="storage_access_footer">不影响 SD 卡游戏库。更改将在下次会话生效。</string>
+    <string name="storage_folder_unsupported">该文件夹无法与 Linux 共享。请选择手机存储或 SD 卡中的文件夹。</string>
+    <string name="storage_phone_folder_add">添加文件夹</string>
 </resources>

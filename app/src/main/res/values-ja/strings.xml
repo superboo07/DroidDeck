@@ -5136,4 +5136,24 @@
     <string name="phone_folder_kept">プログラムが %2$s に作成した %1$s はそこに保存できませんでした。%3$s にあります。</string>
     <string name="phone_folder_limit_title">スマートフォンのフォルダを使用できません</string>
     <string name="phone_folder_limit_body">%1$s は Linux にマウントされたスマートフォンのフォルダ内のファイルを開いたり保存したりできません。名前だけが見えます。</string>
+    <string name="storage_access_title">Linux から見える範囲</string>
+    <string name="storage_access_none">なし</string>
+    <string name="storage_access_folders">選択したもの</string>
+    <string name="storage_access_all">すべて</string>
+    <string name="storage_access_none_hint">Linux のプログラムはスマートフォンのストレージ内のものを開けません。</string>
+    <string name="storage_access_folders_hint">これらのフォルダだけが、Android と同じパスで Linux に表示されます。</string>
+    <string name="storage_access_all_hint">Linux から /sdcard と /root/Storage でスマートフォンのストレージ全体が見えます。</string>
+    <string name="storage_access_not_enforced">強制されていません</string>
+    <string name="storage_access_not_enforced_hint">すべてのファイルへのアクセスがまだオンのため、DroidDeck を迂回するプログラムは引き続きすべてにアクセスできます。</string>
+    <string name="storage_access_turn_off">Android でオフにする</string>
+    <string name="storage_access_needs_all">すべてのファイルへのアクセスが必要</string>
+    <string name="storage_access_needs_all_hint">Android が DroidDeck にすべてのファイルへのアクセスを許可していません。</string>
+    <string name="storage_access_folders_proot_hint">PRoot では、すべてのファイルへのアクセスがオンの間だけ、選択したフォルダを開けます。</string>
+    <string name="storage_access_allow">Android で許可する</string>
+    <string name="storage_access_android">Android のすべてのファイルへのアクセス</string>
+    <string name="storage_access_android_on">オン</string>
+    <string name="storage_access_android_off">オフ</string>
+    <string name="storage_access_footer">SD カードのゲームライブラリには影響しません。変更は次のセッションから適用されます。</string>
+    <string name="storage_folder_unsupported">そのフォルダは Linux と共有できません。スマートフォンのストレージまたは SD カード内のフォルダを選んでください。</string>
+    <string name="storage_phone_folder_add">フォルダを追加</string>
 </resources>

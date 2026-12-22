@@ -5167,4 +5167,24 @@
     <string name="phone_folder_kept">%2$s में किसी प्रोग्राम द्वारा बनाई गई %1$s वहाँ सहेजी नहीं जा सकी। वह %3$s में है।</string>
     <string name="phone_folder_limit_title">फ़ोन फ़ोल्डर उपलब्ध नहीं हैं</string>
     <string name="phone_folder_limit_body">%1$s Linux में माउंट किए गए फ़ोन फ़ोल्डरों में फ़ाइलें खोल या सहेज नहीं सकता। उसे केवल उनके नाम दिखते हैं।</string>
+    <string name="storage_access_title">Linux क्या देख सकता है</string>
+    <string name="storage_access_none">कुछ नहीं</string>
+    <string name="storage_access_folders">चुने हुए</string>
+    <string name="storage_access_all">सब कुछ</string>
+    <string name="storage_access_none_hint">Linux प्रोग्राम आपके फ़ोन के स्टोरेज में कुछ भी नहीं खोल सकते.</string>
+    <string name="storage_access_folders_hint">Linux में सिर्फ़ ये फ़ोल्डर दिखते हैं, उन्हीं पाथ पर जो Android इस्तेमाल करता है.</string>
+    <string name="storage_access_all_hint">Linux को आपके फ़ोन का पूरा स्टोरेज /sdcard और /root/Storage पर दिखता है.</string>
+    <string name="storage_access_not_enforced">लागू नहीं</string>
+    <string name="storage_access_not_enforced_hint">सभी फ़ाइलों का ऐक्सेस अब भी चालू है, इसलिए DroidDeck को बायपास करने वाला प्रोग्राम अब भी हर चीज़ तक पहुँच सकता है.</string>
+    <string name="storage_access_turn_off">Android में बंद करें</string>
+    <string name="storage_access_needs_all">सभी फ़ाइलों का ऐक्सेस ज़रूरी है</string>
+    <string name="storage_access_needs_all_hint">Android ने DroidDeck को सभी फ़ाइलों का ऐक्सेस नहीं दिया है.</string>
+    <string name="storage_access_folders_proot_hint">PRoot के साथ, चुने हुए फ़ोल्डर तभी खुलते हैं जब सभी फ़ाइलों का ऐक्सेस चालू हो.</string>
+    <string name="storage_access_allow">Android में अनुमति दें</string>
+    <string name="storage_access_android">Android का सभी फ़ाइलों का ऐक्सेस</string>
+    <string name="storage_access_android_on">चालू</string>
+    <string name="storage_access_android_off">बंद</string>
+    <string name="storage_access_footer">SD कार्ड की गेम लाइब्रेरी पर असर नहीं पड़ता. बदलाव अगले सेशन से लागू होंगे.</string>
+    <string name="storage_folder_unsupported">वह फ़ोल्डर Linux के साथ शेयर नहीं किया जा सकता. अपने फ़ोन के स्टोरेज या SD कार्ड का कोई फ़ोल्डर चुनें.</string>
+    <string name="storage_phone_folder_add">फ़ोल्डर जोड़ें</string>
 </resources>

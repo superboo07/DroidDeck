@@ -5167,4 +5167,24 @@
     <string name="phone_folder_kept">A(z) %1$s, amelyet egy program a(z) %2$s mappában hozott létre, nem menthető oda. Itt található: %3$s.</string>
     <string name="phone_folder_limit_title">A telefon mappái nem érhetők el</string>
     <string name="phone_folder_limit_body">A(z) %1$s nem tud fájlokat megnyitni vagy menteni a Linuxba csatolt telefonmappákban. Csak a neveiket látja.</string>
+    <string name="storage_access_title">Mit láthat a Linux</string>
+    <string name="storage_access_none">Semmit</string>
+    <string name="storage_access_folders">Kiválasztottak</string>
+    <string name="storage_access_all">Mindent</string>
+    <string name="storage_access_none_hint">A Linux-programok semmit sem nyithatnak meg a telefon tárhelyén.</string>
+    <string name="storage_access_folders_hint">Csak ezek a mappák jelennek meg a Linuxban, ugyanazokon az útvonalakon, mint az Androidban.</string>
+    <string name="storage_access_all_hint">A Linux a telefon teljes tárhelyét látja itt: /sdcard és /root/Storage.</string>
+    <string name="storage_access_not_enforced">Nincs kikényszerítve</string>
+    <string name="storage_access_not_enforced_hint">Az összes fájlhoz való hozzáférés még be van kapcsolva, így egy DroidDecket megkerülő program továbbra is mindent elérhet.</string>
+    <string name="storage_access_turn_off">Kikapcsolás az Androidban</string>
+    <string name="storage_access_needs_all">Az összes fájlhoz való hozzáférés szükséges</string>
+    <string name="storage_access_needs_all_hint">Az Android nem adott a DroidDecknek hozzáférést az összes fájlhoz.</string>
+    <string name="storage_access_folders_proot_hint">PRoottal a kiválasztott mappák csak akkor nyílnak meg, ha az összes fájlhoz való hozzáférés be van kapcsolva.</string>
+    <string name="storage_access_allow">Engedélyezés az Androidban</string>
+    <string name="storage_access_android">Az Android hozzáférése az összes fájlhoz</string>
+    <string name="storage_access_android_on">Be</string>
+    <string name="storage_access_android_off">Ki</string>
+    <string name="storage_access_footer">Nem érinti az SD-kártya játékkönyvtárát. A változások a következő munkamenettől érvényesek.</string>
+    <string name="storage_folder_unsupported">Ez a mappa nem osztható meg a Linuxszal. Válassz mappát a telefon tárhelyéről vagy az SD-kártyáról.</string>
+    <string name="storage_phone_folder_add">Mappa hozzáadása</string>
 </resources>

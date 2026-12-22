@@ -5136,4 +5136,24 @@
     <string name="phone_folder_kept">%1$s ที่โปรแกรมสร้างใน %2$s ไม่สามารถบันทึกที่นั่นได้ ไฟล์อยู่ใน %3$s</string>
     <string name="phone_folder_limit_title">ใช้โฟลเดอร์ในโทรศัพท์ไม่ได้</string>
     <string name="phone_folder_limit_body">%1$s เปิดหรือบันทึกไฟล์ในโฟลเดอร์ของโทรศัพท์ที่เมานต์ไว้ใน Linux ไม่ได้ เห็นได้เพียงชื่อเท่านั้น</string>
+    <string name="storage_access_title">สิ่งที่ Linux มองเห็น</string>
+    <string name="storage_access_none">ไม่มี</string>
+    <string name="storage_access_folders">ที่เลือก</string>
+    <string name="storage_access_all">ทั้งหมด</string>
+    <string name="storage_access_none_hint">โปรแกรม Linux เปิดอะไรในที่เก็บข้อมูลของโทรศัพท์ไม่ได้</string>
+    <string name="storage_access_folders_hint">เฉพาะโฟลเดอร์เหล่านี้ที่แสดงใน Linux โดยใช้เส้นทางเดียวกับ Android</string>
+    <string name="storage_access_all_hint">Linux เห็นที่เก็บข้อมูลทั้งหมดของโทรศัพท์ที่ /sdcard และ /root/Storage</string>
+    <string name="storage_access_not_enforced">ไม่ได้บังคับใช้</string>
+    <string name="storage_access_not_enforced_hint">การเข้าถึงไฟล์ทั้งหมดยังเปิดอยู่ โปรแกรมที่ข้าม DroidDeck จึงยังเข้าถึงได้ทุกอย่าง</string>
+    <string name="storage_access_turn_off">ปิดใน Android</string>
+    <string name="storage_access_needs_all">ต้องมีสิทธิ์เข้าถึงไฟล์ทั้งหมด</string>
+    <string name="storage_access_needs_all_hint">Android ยังไม่ได้ให้สิทธิ์ DroidDeck เข้าถึงไฟล์ทั้งหมด</string>
+    <string name="storage_access_folders_proot_hint">เมื่อใช้ PRoot โฟลเดอร์ที่เลือกจะเปิดได้เฉพาะเมื่อการเข้าถึงไฟล์ทั้งหมดเปิดอยู่</string>
+    <string name="storage_access_allow">อนุญาตใน Android</string>
+    <string name="storage_access_android">การเข้าถึงไฟล์ทั้งหมดของ Android</string>
+    <string name="storage_access_android_on">เปิด</string>
+    <string name="storage_access_android_off">ปิด</string>
+    <string name="storage_access_footer">ไม่มีผลกับคลังเกมในการ์ด SD การเปลี่ยนแปลงจะมีผลในเซสชันถัดไป</string>
+    <string name="storage_folder_unsupported">แชร์โฟลเดอร์นั้นกับ Linux ไม่ได้ เลือกโฟลเดอร์ในที่เก็บข้อมูลของโทรศัพท์หรือการ์ด SD</string>
+    <string name="storage_phone_folder_add">เพิ่มโฟลเดอร์</string>
 </resources>

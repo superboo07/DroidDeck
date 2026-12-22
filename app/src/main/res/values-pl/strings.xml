@@ -5249,4 +5249,24 @@
     <string name="phone_folder_kept">%1$s, utworzonego przez program w %2$s, nie udało się tam zapisać. Jest w %3$s.</string>
     <string name="phone_folder_limit_title">Foldery telefonu niedostępne</string>
     <string name="phone_folder_limit_body">%1$s nie może otwierać ani zapisywać plików w folderach telefonu zamontowanych w Linuksie. Widzi tylko ich nazwy.</string>
+    <string name="storage_access_title">Co widzi Linux</string>
+    <string name="storage_access_none">Nic</string>
+    <string name="storage_access_folders">Wybrane</string>
+    <string name="storage_access_all">Wszystko</string>
+    <string name="storage_access_none_hint">Programy Linuksa nie mogą otworzyć niczego w pamięci telefonu.</string>
+    <string name="storage_access_folders_hint">W Linuksie widać tylko te foldery, pod tymi samymi ścieżkami co w Androidzie.</string>
+    <string name="storage_access_all_hint">Linux widzi całą pamięć telefonu w /sdcard i /root/Storage.</string>
+    <string name="storage_access_not_enforced">Niewymuszane</string>
+    <string name="storage_access_not_enforced_hint">Dostęp do wszystkich plików jest nadal włączony, więc program omijający DroidDeck wciąż może dotrzeć do wszystkiego.</string>
+    <string name="storage_access_turn_off">Wyłącz w Androidzie</string>
+    <string name="storage_access_needs_all">Wymaga dostępu do wszystkich plików</string>
+    <string name="storage_access_needs_all_hint">Android nie dał DroidDeck dostępu do wszystkich plików.</string>
+    <string name="storage_access_folders_proot_hint">W PRoot wybrane foldery otwierają się tylko przy włączonym dostępie do wszystkich plików.</string>
+    <string name="storage_access_allow">Zezwól w Androidzie</string>
+    <string name="storage_access_android">Dostęp Androida do wszystkich plików</string>
+    <string name="storage_access_android_on">Włączony</string>
+    <string name="storage_access_android_off">Wyłączony</string>
+    <string name="storage_access_footer">Nie dotyczy biblioteki gier na karcie SD. Zmiany działają od następnej sesji.</string>
+    <string name="storage_folder_unsupported">Tego folderu nie można udostępnić Linuksowi. Wybierz folder w pamięci telefonu lub na karcie SD.</string>
+    <string name="storage_phone_folder_add">Dodaj folder</string>
 </resources>

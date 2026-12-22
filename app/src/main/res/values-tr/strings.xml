@@ -5167,4 +5167,24 @@
     <string name="phone_folder_kept">Bir programın %2$s içinde oluşturduğu %1$s oraya kaydedilemedi. %3$s içinde.</string>
     <string name="phone_folder_limit_title">Telefon klasörleri kullanılamıyor</string>
     <string name="phone_folder_limit_body">%1$s, Linux\'a bağlanan telefon klasörlerinde dosya açamaz veya kaydedemez. Yalnızca adlarını görür.</string>
+    <string name="storage_access_title">Linux neleri görebilir</string>
+    <string name="storage_access_none">Hiçbiri</string>
+    <string name="storage_access_folders">Seçilenler</string>
+    <string name="storage_access_all">Her şey</string>
+    <string name="storage_access_none_hint">Linux programları telefonunuzun depolama alanında hiçbir şeyi açamaz.</string>
+    <string name="storage_access_folders_hint">Linux\'ta yalnızca bu klasörler, Android\'deki yollarıyla görünür.</string>
+    <string name="storage_access_all_hint">Linux, telefonunuzun tüm depolama alanını /sdcard ve /root/Storage içinde görür.</string>
+    <string name="storage_access_not_enforced">Zorunlu kılınmıyor</string>
+    <string name="storage_access_not_enforced_hint">Tüm dosyalara erişim hâlâ açık. Bu nedenle DroidDeck\'i atlayan bir program yine de her şeye ulaşabilir.</string>
+    <string name="storage_access_turn_off">Android\'de kapat</string>
+    <string name="storage_access_needs_all">Tüm dosyalara erişim gerekir</string>
+    <string name="storage_access_needs_all_hint">Android, DroidDeck\'e tüm dosyalara erişim vermedi.</string>
+    <string name="storage_access_folders_proot_hint">PRoot ile seçilen klasörler yalnızca tüm dosyalara erişim açıkken açılır.</string>
+    <string name="storage_access_allow">Android\'de izin ver</string>
+    <string name="storage_access_android">Android\'in tüm dosyalara erişimi</string>
+    <string name="storage_access_android_on">Açık</string>
+    <string name="storage_access_android_off">Kapalı</string>
+    <string name="storage_access_footer">SD karttaki oyun kitaplığını etkilemez. Değişiklikler sonraki oturumda geçerli olur.</string>
+    <string name="storage_folder_unsupported">Bu klasör Linux ile paylaşılamaz. Telefonunuzun depolama alanından veya SD karttan bir klasör seçin.</string>
+    <string name="storage_phone_folder_add">Klasör ekle</string>
 </resources>

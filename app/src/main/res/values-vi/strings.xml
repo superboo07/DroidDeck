@@ -5136,4 +5136,24 @@
     <string name="phone_folder_kept">Không thể lưu %1$s, do một chương trình tạo trong %2$s, vào đó. Tệp nằm ở %3$s.</string>
     <string name="phone_folder_limit_title">Không dùng được thư mục điện thoại</string>
     <string name="phone_folder_limit_body">%1$s không thể mở hoặc lưu tệp trong các thư mục điện thoại được gắn trong Linux. Chương trình chỉ thấy tên của chúng.</string>
+    <string name="storage_access_title">Những gì Linux thấy được</string>
+    <string name="storage_access_none">Không gì cả</string>
+    <string name="storage_access_folders">Đã chọn</string>
+    <string name="storage_access_all">Tất cả</string>
+    <string name="storage_access_none_hint">Chương trình Linux không thể mở gì trong bộ nhớ điện thoại.</string>
+    <string name="storage_access_folders_hint">Chỉ các thư mục này xuất hiện trong Linux, ở cùng đường dẫn như trên Android.</string>
+    <string name="storage_access_all_hint">Linux thấy toàn bộ bộ nhớ điện thoại tại /sdcard và /root/Storage.</string>
+    <string name="storage_access_not_enforced">Không bắt buộc được</string>
+    <string name="storage_access_not_enforced_hint">Quyền truy cập mọi tệp vẫn đang bật, nên chương trình bỏ qua DroidDeck vẫn có thể truy cập mọi thứ.</string>
+    <string name="storage_access_turn_off">Tắt trong Android</string>
+    <string name="storage_access_needs_all">Cần quyền truy cập mọi tệp</string>
+    <string name="storage_access_needs_all_hint">Android chưa cấp cho DroidDeck quyền truy cập mọi tệp.</string>
+    <string name="storage_access_folders_proot_hint">Với PRoot, các thư mục đã chọn chỉ mở được khi quyền truy cập mọi tệp đang bật.</string>
+    <string name="storage_access_allow">Cho phép trong Android</string>
+    <string name="storage_access_android">Quyền truy cập mọi tệp của Android</string>
+    <string name="storage_access_android_on">Bật</string>
+    <string name="storage_access_android_off">Tắt</string>
+    <string name="storage_access_footer">Không ảnh hưởng đến thư viện trò chơi trên thẻ SD. Thay đổi áp dụng từ phiên sau.</string>
+    <string name="storage_folder_unsupported">Không thể chia sẻ thư mục đó với Linux. Hãy chọn thư mục trong bộ nhớ điện thoại hoặc thẻ SD.</string>
+    <string name="storage_phone_folder_add">Thêm thư mục</string>
 </resources>

@@ -5167,4 +5167,24 @@
     <string name="phone_folder_kept">Το %1$s, που δημιούργησε ένα πρόγραμμα στο %2$s, δεν ήταν δυνατό να αποθηκευτεί εκεί. Βρίσκεται στο %3$s.</string>
     <string name="phone_folder_limit_title">Οι φάκελοι του τηλεφώνου δεν είναι διαθέσιμοι</string>
     <string name="phone_folder_limit_body">Το %1$s δεν μπορεί να ανοίξει ή να αποθηκεύσει αρχεία στους φακέλους του τηλεφώνου που είναι προσαρτημένοι στο Linux. Βλέπει μόνο τα ονόματά τους.</string>
+    <string name="storage_access_title">Τι βλέπει το Linux</string>
+    <string name="storage_access_none">Τίποτα</string>
+    <string name="storage_access_folders">Επιλεγμένοι</string>
+    <string name="storage_access_all">Όλα</string>
+    <string name="storage_access_none_hint">Τα προγράμματα Linux δεν μπορούν να ανοίξουν τίποτα στον χώρο αποθήκευσης του τηλεφώνου.</string>
+    <string name="storage_access_folders_hint">Μόνο αυτοί οι φάκελοι εμφανίζονται στο Linux, στις ίδιες διαδρομές με το Android.</string>
+    <string name="storage_access_all_hint">Το Linux βλέπει όλο τον χώρο αποθήκευσης του τηλεφώνου στα /sdcard και /root/Storage.</string>
+    <string name="storage_access_not_enforced">Δεν επιβάλλεται</string>
+    <string name="storage_access_not_enforced_hint">Η πρόσβαση σε όλα τα αρχεία είναι ακόμη ενεργή, οπότε ένα πρόγραμμα που παρακάμπτει το DroidDeck μπορεί να φτάσει παντού.</string>
+    <string name="storage_access_turn_off">Απενεργοποίηση στο Android</string>
+    <string name="storage_access_needs_all">Χρειάζεται πρόσβαση σε όλα τα αρχεία</string>
+    <string name="storage_access_needs_all_hint">Το Android δεν έχει δώσει στο DroidDeck πρόσβαση σε όλα τα αρχεία.</string>
+    <string name="storage_access_folders_proot_hint">Με το PRoot, οι επιλεγμένοι φάκελοι ανοίγουν μόνο όσο η πρόσβαση σε όλα τα αρχεία είναι ενεργή.</string>
+    <string name="storage_access_allow">Να επιτραπεί στο Android</string>
+    <string name="storage_access_android">Πρόσβαση σε όλα τα αρχεία του Android</string>
+    <string name="storage_access_android_on">Ενεργή</string>
+    <string name="storage_access_android_off">Ανενεργή</string>
+    <string name="storage_access_footer">Δεν επηρεάζει τη βιβλιοθήκη παιχνιδιών της κάρτας SD. Οι αλλαγές ισχύουν από την επόμενη συνεδρία.</string>
+    <string name="storage_folder_unsupported">Αυτός ο φάκελος δεν μπορεί να κοινοποιηθεί στο Linux. Επιλέξτε φάκελο στον χώρο αποθήκευσης του τηλεφώνου ή στην κάρτα SD.</string>
+    <string name="storage_phone_folder_add">Προσθήκη φακέλου</string>
 </resources>

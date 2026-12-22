@@ -5167,4 +5167,24 @@
     <string name="phone_folder_kept">%1$s, som ett program skapade i %2$s, kunde inte sparas där. Den finns i %3$s.</string>
     <string name="phone_folder_limit_title">Telefonmappar är inte tillgängliga</string>
     <string name="phone_folder_limit_body">%1$s kan inte öppna eller spara filer i telefonmapparna som är monterade i Linux. Det ser bara deras namn.</string>
+    <string name="storage_access_title">Vad Linux kan se</string>
+    <string name="storage_access_none">Inget</string>
+    <string name="storage_access_folders">Valda</string>
+    <string name="storage_access_all">Allt</string>
+    <string name="storage_access_none_hint">Linux-program kan inte öppna något i telefonens lagring.</string>
+    <string name="storage_access_folders_hint">Bara de här mapparna syns i Linux, på samma sökvägar som i Android.</string>
+    <string name="storage_access_all_hint">Linux ser hela telefonens lagring i /sdcard och /root/Storage.</string>
+    <string name="storage_access_not_enforced">Inte garanterat</string>
+    <string name="storage_access_not_enforced_hint">Åtkomst till alla filer är fortfarande på, så ett program som kringgår DroidDeck kan ändå nå allt.</string>
+    <string name="storage_access_turn_off">Stäng av i Android</string>
+    <string name="storage_access_needs_all">Kräver åtkomst till alla filer</string>
+    <string name="storage_access_needs_all_hint">Android har inte gett DroidDeck åtkomst till alla filer.</string>
+    <string name="storage_access_folders_proot_hint">Med PRoot går valda mappar bara att öppna medan åtkomst till alla filer är på.</string>
+    <string name="storage_access_allow">Tillåt i Android</string>
+    <string name="storage_access_android">Androids åtkomst till alla filer</string>
+    <string name="storage_access_android_on">På</string>
+    <string name="storage_access_android_off">Av</string>
+    <string name="storage_access_footer">Påverkar inte spelbiblioteket på SD-kortet. Ändringar gäller från nästa session.</string>
+    <string name="storage_folder_unsupported">Den mappen kan inte delas med Linux. Välj en mapp i telefonens lagring eller på SD-kortet.</string>
+    <string name="storage_phone_folder_add">Lägg till mapp</string>
 </resources>

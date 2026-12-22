@@ -5167,4 +5167,24 @@
     <string name="phone_folder_kept">%1$s, som et program lavede i %2$s, kunne ikke gemmes der. Den ligger i %3$s.</string>
     <string name="phone_folder_limit_title">Telefonmapper er ikke tilgængelige</string>
     <string name="phone_folder_limit_body">%1$s kan ikke åbne eller gemme filer i telefonmapperne, der er monteret i Linux. Det kan kun se deres navne.</string>
+    <string name="storage_access_title">Hvad Linux kan se</string>
+    <string name="storage_access_none">Intet</string>
+    <string name="storage_access_folders">Valgte</string>
+    <string name="storage_access_all">Alt</string>
+    <string name="storage_access_none_hint">Linux-programmer kan ikke åbne noget på telefonens lager.</string>
+    <string name="storage_access_folders_hint">Kun disse mapper vises i Linux, på de samme stier som i Android.</string>
+    <string name="storage_access_all_hint">Linux ser hele telefonens lager i /sdcard og /root/Storage.</string>
+    <string name="storage_access_not_enforced">Ikke håndhævet</string>
+    <string name="storage_access_not_enforced_hint">Adgang til alle filer er stadig slået til, så et program, der går uden om DroidDeck, kan stadig nå alt.</string>
+    <string name="storage_access_turn_off">Slå fra i Android</string>
+    <string name="storage_access_needs_all">Kræver adgang til alle filer</string>
+    <string name="storage_access_needs_all_hint">Android har ikke givet DroidDeck adgang til alle filer.</string>
+    <string name="storage_access_folders_proot_hint">Med PRoot kan valgte mapper kun åbnes, mens adgang til alle filer er slået til.</string>
+    <string name="storage_access_allow">Tillad i Android</string>
+    <string name="storage_access_android">Androids adgang til alle filer</string>
+    <string name="storage_access_android_on">Til</string>
+    <string name="storage_access_android_off">Fra</string>
+    <string name="storage_access_footer">Gælder ikke spilbiblioteket på SD-kortet. Ændringer gælder fra næste session.</string>
+    <string name="storage_folder_unsupported">Den mappe kan ikke deles med Linux. Vælg en mappe på telefonens lager eller SD-kortet.</string>
+    <string name="storage_phone_folder_add">Tilføj mappe</string>
 </resources>

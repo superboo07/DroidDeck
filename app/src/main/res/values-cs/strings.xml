@@ -5249,4 +5249,24 @@
     <string name="phone_folder_kept">%1$s, který vytvořil program v %2$s, tam nešlo uložit. Je v %3$s.</string>
     <string name="phone_folder_limit_title">Složky telefonu nejsou dostupné</string>
     <string name="phone_folder_limit_body">%1$s nemůže otevírat ani ukládat soubory ve složkách telefonu připojených v Linuxu. Vidí jen jejich názvy.</string>
+    <string name="storage_access_title">Co Linux vidí</string>
+    <string name="storage_access_none">Nic</string>
+    <string name="storage_access_folders">Vybrané</string>
+    <string name="storage_access_all">Vše</string>
+    <string name="storage_access_none_hint">Programy v Linuxu nemohou v úložišti telefonu nic otevřít.</string>
+    <string name="storage_access_folders_hint">V Linuxu se zobrazí jen tyto složky, na stejných cestách jako v Androidu.</string>
+    <string name="storage_access_all_hint">Linux vidí celé úložiště telefonu v /sdcard a /root/Storage.</string>
+    <string name="storage_access_not_enforced">Nevynuceno</string>
+    <string name="storage_access_not_enforced_hint">Přístup ke všem souborům je stále zapnutý, takže program, který DroidDeck obejde, se dostane ke všemu.</string>
+    <string name="storage_access_turn_off">Vypnout v Androidu</string>
+    <string name="storage_access_needs_all">Vyžaduje přístup ke všem souborům</string>
+    <string name="storage_access_needs_all_hint">Android nedal DroidDecku přístup ke všem souborům.</string>
+    <string name="storage_access_folders_proot_hint">S PRootem se vybrané složky otevřou jen při zapnutém přístupu ke všem souborům.</string>
+    <string name="storage_access_allow">Povolit v Androidu</string>
+    <string name="storage_access_android">Přístup ke všem souborům v Androidu</string>
+    <string name="storage_access_android_on">Zapnuto</string>
+    <string name="storage_access_android_off">Vypnuto</string>
+    <string name="storage_access_footer">Netýká se knihovny her na SD kartě. Změny platí od příští relace.</string>
+    <string name="storage_folder_unsupported">Tuto složku nelze sdílet s Linuxem. Vyberte složku v úložišti telefonu nebo na SD kartě.</string>
+    <string name="storage_phone_folder_add">Přidat složku</string>
 </resources>

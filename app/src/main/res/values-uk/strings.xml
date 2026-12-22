@@ -5249,4 +5249,24 @@
     <string name="phone_folder_kept">%1$s, створений програмою в %2$s, не вдалося зберегти там. Він у %3$s.</string>
     <string name="phone_folder_limit_title">Папки телефона недоступні</string>
     <string name="phone_folder_limit_body">%1$s не може відкривати чи зберігати файли в папках телефона, підключених у Linux. Видно лише їхні назви.</string>
+    <string name="storage_access_title">Що бачить Linux</string>
+    <string name="storage_access_none">Нічого</string>
+    <string name="storage_access_folders">Вибрані</string>
+    <string name="storage_access_all">Усе</string>
+    <string name="storage_access_none_hint">Програми Linux не можуть нічого відкрити в пам\'яті телефона.</string>
+    <string name="storage_access_folders_hint">У Linux видно лише ці папки, за тими самими шляхами, що й в Android.</string>
+    <string name="storage_access_all_hint">Linux бачить усю пам\'ять телефона в /sdcard і /root/Storage.</string>
+    <string name="storage_access_not_enforced">Не гарантується</string>
+    <string name="storage_access_not_enforced_hint">Доступ до всіх файлів досі ввімкнено, тож програма в обхід DroidDeck може дістатися до всього.</string>
+    <string name="storage_access_turn_off">Вимкнути в Android</string>
+    <string name="storage_access_needs_all">Потрібен доступ до всіх файлів</string>
+    <string name="storage_access_needs_all_hint">Android не надав DroidDeck доступу до всіх файлів.</string>
+    <string name="storage_access_folders_proot_hint">З PRoot вибрані папки відкриваються, лише поки ввімкнено доступ до всіх файлів.</string>
+    <string name="storage_access_allow">Дозволити в Android</string>
+    <string name="storage_access_android">Доступ до всіх файлів в Android</string>
+    <string name="storage_access_android_on">Увімкнено</string>
+    <string name="storage_access_android_off">Вимкнено</string>
+    <string name="storage_access_footer">Не стосується бібліотеки ігор на SD-картці. Зміни діятимуть з наступного сеансу.</string>
+    <string name="storage_folder_unsupported">Цю папку не можна відкрити для Linux. Виберіть папку в пам\'яті телефона або на SD-картці.</string>
+    <string name="storage_phone_folder_add">Додати папку</string>
 </resources>

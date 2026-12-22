@@ -5136,4 +5136,24 @@
     <string name="phone_folder_kept">%1$s, yang dibuat oleh program dalam %2$s, tidak dapat disimpan di sana. Ia berada dalam %3$s.</string>
     <string name="phone_folder_limit_title">Folder telefon tidak tersedia</string>
     <string name="phone_folder_limit_body">%1$s tidak dapat membuka atau menyimpan fail dalam folder telefon yang dipasang dalam Linux. Ia hanya melihat namanya.</string>
+    <string name="storage_access_title">Apa yang Linux boleh lihat</string>
+    <string name="storage_access_none">Tiada</string>
+    <string name="storage_access_folders">Dipilih</string>
+    <string name="storage_access_all">Semua</string>
+    <string name="storage_access_none_hint">Program Linux tidak boleh membuka apa-apa dalam storan telefon.</string>
+    <string name="storage_access_folders_hint">Hanya folder ini muncul dalam Linux, pada laluan yang sama seperti dalam Android.</string>
+    <string name="storage_access_all_hint">Linux melihat semua storan telefon di /sdcard dan /root/Storage.</string>
+    <string name="storage_access_not_enforced">Tidak dikuatkuasakan</string>
+    <string name="storage_access_not_enforced_hint">Akses semua fail masih dihidupkan, jadi program yang memintas DroidDeck masih boleh mencapai semuanya.</string>
+    <string name="storage_access_turn_off">Matikan dalam Android</string>
+    <string name="storage_access_needs_all">Memerlukan akses semua fail</string>
+    <string name="storage_access_needs_all_hint">Android belum memberi DroidDeck akses kepada semua fail.</string>
+    <string name="storage_access_folders_proot_hint">Dengan PRoot, folder yang dipilih hanya boleh dibuka semasa akses semua fail dihidupkan.</string>
+    <string name="storage_access_allow">Benarkan dalam Android</string>
+    <string name="storage_access_android">Akses semua fail Android</string>
+    <string name="storage_access_android_on">Hidup</string>
+    <string name="storage_access_android_off">Mati</string>
+    <string name="storage_access_footer">Tidak menjejaskan pustaka permainan kad SD. Perubahan berkuat kuasa pada sesi seterusnya.</string>
+    <string name="storage_folder_unsupported">Folder itu tidak boleh dikongsi dengan Linux. Pilih folder dalam storan telefon atau kad SD.</string>
+    <string name="storage_phone_folder_add">Tambah folder</string>
 </resources>

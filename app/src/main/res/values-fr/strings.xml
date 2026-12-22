@@ -5206,4 +5206,24 @@
     <string name="phone_folder_kept">%1$s, créé par un programme dans %2$s, n’a pas pu y être enregistré. Il se trouve dans %3$s.</string>
     <string name="phone_folder_limit_title">Dossiers du téléphone indisponibles</string>
     <string name="phone_folder_limit_body">%1$s ne peut pas ouvrir ni enregistrer de fichiers dans les dossiers du téléphone montés dans Linux. Il ne voit que leurs noms.</string>
+    <string name="storage_access_title">Ce que Linux peut voir</string>
+    <string name="storage_access_none">Rien</string>
+    <string name="storage_access_folders">Choisis</string>
+    <string name="storage_access_all">Tout</string>
+    <string name="storage_access_none_hint">Les programmes Linux ne peuvent rien ouvrir dans le stockage du téléphone.</string>
+    <string name="storage_access_folders_hint">Seuls ces dossiers apparaissent dans Linux, aux mêmes chemins que dans Android.</string>
+    <string name="storage_access_all_hint">Linux voit tout le stockage du téléphone dans /sdcard et /root/Storage.</string>
+    <string name="storage_access_not_enforced">Non garanti</string>
+    <string name="storage_access_not_enforced_hint">L\'accès à tous les fichiers est encore activé : un programme qui contourne DroidDeck peut donc toujours tout atteindre.</string>
+    <string name="storage_access_turn_off">Désactiver dans Android</string>
+    <string name="storage_access_needs_all">Nécessite l\'accès à tous les fichiers</string>
+    <string name="storage_access_needs_all_hint">Android n\'a pas donné à DroidDeck l\'accès à tous les fichiers.</string>
+    <string name="storage_access_folders_proot_hint">Avec PRoot, les dossiers choisis ne s\'ouvrent que si l\'accès à tous les fichiers est activé.</string>
+    <string name="storage_access_allow">Autoriser dans Android</string>
+    <string name="storage_access_android">Accès à tous les fichiers d\'Android</string>
+    <string name="storage_access_android_on">Activé</string>
+    <string name="storage_access_android_off">Désactivé</string>
+    <string name="storage_access_footer">Sans effet sur la ludothèque de la carte SD. Les changements s\'appliquent à la prochaine session.</string>
+    <string name="storage_folder_unsupported">Ce dossier ne peut pas être partagé avec Linux. Choisissez un dossier du stockage du téléphone ou de la carte SD.</string>
+    <string name="storage_phone_folder_add">Ajouter un dossier</string>
 </resources>

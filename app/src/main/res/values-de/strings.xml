@@ -5167,4 +5167,24 @@
     <string name="phone_folder_kept">%1$s, von einem Programm in %2$s erstellt, konnte dort nicht gespeichert werden. Sie liegt in %3$s.</string>
     <string name="phone_folder_limit_title">Telefonordner nicht verfügbar</string>
     <string name="phone_folder_limit_body">%1$s kann in den in Linux eingebundenen Telefonordnern keine Dateien öffnen oder speichern. Es sieht nur ihre Namen.</string>
+    <string name="storage_access_title">Was Linux sehen kann</string>
+    <string name="storage_access_none">Nichts</string>
+    <string name="storage_access_folders">Ausgewählte</string>
+    <string name="storage_access_all">Alles</string>
+    <string name="storage_access_none_hint">Linux-Programme können im Speicher deines Telefons nichts öffnen.</string>
+    <string name="storage_access_folders_hint">Nur diese Ordner erscheinen in Linux, unter denselben Pfaden wie in Android.</string>
+    <string name="storage_access_all_hint">Linux sieht den gesamten Speicher deines Telefons unter /sdcard und /root/Storage.</string>
+    <string name="storage_access_not_enforced">Nicht erzwungen</string>
+    <string name="storage_access_not_enforced_hint">Der Zugriff auf alle Dateien ist noch an. Ein Programm, das DroidDeck umgeht, kann also weiterhin alles erreichen.</string>
+    <string name="storage_access_turn_off">In Android ausschalten</string>
+    <string name="storage_access_needs_all">Benötigt Zugriff auf alle Dateien</string>
+    <string name="storage_access_needs_all_hint">Android hat DroidDeck keinen Zugriff auf alle Dateien gegeben.</string>
+    <string name="storage_access_folders_proot_hint">Mit PRoot lassen sich ausgewählte Ordner nur öffnen, solange der Zugriff auf alle Dateien an ist.</string>
+    <string name="storage_access_allow">In Android erlauben</string>
+    <string name="storage_access_android">Androids Zugriff auf alle Dateien</string>
+    <string name="storage_access_android_on">An</string>
+    <string name="storage_access_android_off">Aus</string>
+    <string name="storage_access_footer">Gilt nicht für die Spielebibliothek auf der SD-Karte. Änderungen gelten ab der nächsten Sitzung.</string>
+    <string name="storage_folder_unsupported">Dieser Ordner kann nicht mit Linux geteilt werden. Wähle einen Ordner im Telefonspeicher oder auf der SD-Karte.</string>
+    <string name="storage_phone_folder_add">Ordner hinzufügen</string>
 </resources>

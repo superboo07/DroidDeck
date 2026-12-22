@@ -5208,4 +5208,24 @@
     <string name="phone_folder_kept">%1$s, creat de un program în %2$s, nu a putut fi salvat acolo. Se află în %3$s.</string>
     <string name="phone_folder_limit_title">Folderele telefonului nu sunt disponibile</string>
     <string name="phone_folder_limit_body">%1$s nu poate deschide sau salva fișiere în folderele telefonului montate în Linux. Vede doar numele lor.</string>
+    <string name="storage_access_title">Ce poate vedea Linux</string>
+    <string name="storage_access_none">Nimic</string>
+    <string name="storage_access_folders">Alese</string>
+    <string name="storage_access_all">Tot</string>
+    <string name="storage_access_none_hint">Programele Linux nu pot deschide nimic din stocarea telefonului.</string>
+    <string name="storage_access_folders_hint">Doar aceste foldere apar în Linux, la aceleași căi ca în Android.</string>
+    <string name="storage_access_all_hint">Linux vede toată stocarea telefonului în /sdcard și /root/Storage.</string>
+    <string name="storage_access_not_enforced">Negarantat</string>
+    <string name="storage_access_not_enforced_hint">Accesul la toate fișierele este încă activat, deci un program care ocolește DroidDeck poate ajunge în continuare la tot.</string>
+    <string name="storage_access_turn_off">Dezactivează în Android</string>
+    <string name="storage_access_needs_all">Necesită acces la toate fișierele</string>
+    <string name="storage_access_needs_all_hint">Android nu i-a dat lui DroidDeck acces la toate fișierele.</string>
+    <string name="storage_access_folders_proot_hint">Cu PRoot, folderele alese se deschid doar cât timp accesul la toate fișierele este activat.</string>
+    <string name="storage_access_allow">Permite în Android</string>
+    <string name="storage_access_android">Accesul Android la toate fișierele</string>
+    <string name="storage_access_android_on">Activat</string>
+    <string name="storage_access_android_off">Dezactivat</string>
+    <string name="storage_access_footer">Nu afectează biblioteca de jocuri de pe cardul SD. Modificările se aplică de la următoarea sesiune.</string>
+    <string name="storage_folder_unsupported">Folderul nu poate fi partajat cu Linux. Alege un folder din stocarea telefonului sau de pe cardul SD.</string>
+    <string name="storage_phone_folder_add">Adaugă folder</string>
 </resources>
