@@ -36,6 +36,7 @@ int main(int argc, char **argv) {
         case 's': stat(a, &st); printf("%u:%u ", st.st_uid, st.st_gid); break;
         case 'L': lstat(a, &st); printf("%u:%u ", st.st_uid, st.st_gid); break;
         case 'x': statx(AT_FDCWD, a, AT_SYMLINK_NOFOLLOW, STATX_BASIC_STATS, &sx); printf("%u:%u ", sx.stx_uid, sx.stx_gid); break;
+        case 'o': statx(AT_FDCWD, a, AT_SYMLINK_NOFOLLOW, STATX_UID | STATX_GID, &sx); printf("%u:%u ", sx.stx_uid, sx.stx_gid); break;
         case 'g': printf("%d:%d ", (int)getxattr(a, "user.droiddeck.owner", v, sizeof(v)), errno); break;
         case 'n': printf("%d ", (int)listxattr(a, v, sizeof(v))); break;
         case 'm': printf("%d ", rename(a, b) ? errno : 0); break;
@@ -100,8 +101,8 @@ class NativeHookAccessTest(unittest.TestCase):
         owned = self.root / "usr/bin/kept"
         owned.write_text("x")
         result = self.run_program("do", "c:/usr/bin/kept:42:43", "s:/usr/bin/kept", "x:/usr/bin/kept", "g:/usr/bin/kept",
-                                  "n:/usr/bin/kept", "c:/usr/bin/kept:-1:0", "s:/usr/bin/kept")
-        self.assertEqual(result.stdout.split(), ["0", "42:43", "42:43", "-1:61", "0", "0", "42:0"], result)
+                                  "n:/usr/bin/kept", "c:/usr/bin/kept:-1:0", "s:/usr/bin/kept", "o:/usr/bin/kept")
+        self.assertEqual(result.stdout.split(), ["0", "42:43", "42:43", "-1:61", "0", "0", "42:0", "42:0"], result)
         self.assertEqual(os.getxattr(owned, "user.droiddeck.owner"), b"42:0")
         self.assertEqual(self.run_program("do", "m:/usr/bin/kept:/usr/bin/moved", "s:/usr/bin/moved").stdout.split(), ["0", "42:0"])
         result = self.run_program("do", "c:/usr/bin/moved:0:0", "s:/usr/bin/moved")

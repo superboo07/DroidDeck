@@ -1182,6 +1182,8 @@ int statx(int dirfd, const char *pathname, int flags, unsigned int mask, struct 
     char buf[PATH_MAX];
     const char *target = (pathname && pathname[0] == '/') ? ((flags & AT_SYMLINK_NOFOLLOW) ? rewrite_path : rewrite_path_follow)(pathname, buf, sizeof(buf)) : pathname;
     if (target && target[0] != '/' && g_phone_base_len) phone_prepare_at(dirfd, target);
+    // what a kept mode, link or owner is found by, which a kernel may leave out when it is not asked for
+    if (mask & STATX_BASIC_STATS) mask |= STATX_TYPE | STATX_MODE | STATX_NLINK | STATX_INO | STATX_SIZE | STATX_MTIME;
     int ret = orig_statx ? orig_statx(dirfd, target, flags, mask, statxbuf) : -1;
     while (ret == 0 && statxbuf && (statxbuf->stx_mask & (STATX_TYPE | STATX_MODE | STATX_INO)) == (STATX_TYPE | STATX_MODE | STATX_INO)) {
         mode_t shown = statxbuf->stx_mode;
