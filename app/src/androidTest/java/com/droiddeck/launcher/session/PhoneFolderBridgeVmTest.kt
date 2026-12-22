@@ -238,7 +238,7 @@ class PhoneFolderBridgeVmTest {
         // a folder that takes a while to list, listed again and again as when the phone tells of changes
         shell("cd $PHONE; i=0; while [ \$i -lt 1500 ]; do : > old\$i; i=\$((i+1)); done")
         val root = PhoneFolderBridge::class.java.getDeclaredField("roots").apply { isAccessible = true }.get(bridge).let { (it as Map<*, *>).values.single()!! }
-        val again = PhoneFolderBridge::class.java.getDeclaredMethod("refreshListed", root.javaClass).apply { isAccessible = true }
+        val again = PhoneFolderBridge::class.java.getDeclaredMethod("list", root.javaClass, String::class.java).apply { isAccessible = true }
         val gone = java.util.Collections.synchronizedSet(HashSet<String>())
         val made = java.util.Collections.synchronizedList(ArrayList<String>())
         val done = java.util.concurrent.atomic.AtomicBoolean()
@@ -246,7 +246,7 @@ class PhoneFolderBridgeVmTest {
             while (!done.get()) for (name in synchronized(made) { made.toList() }) if (!shadow(name).exists()) gone += name
         }.apply { start() }
         val listings = java.util.concurrent.atomic.AtomicInteger()
-        val listing = Thread { while (!done.get()) { again.invoke(bridge, root); listings.incrementAndGet() } }.apply { start() }
+        val listing = Thread { while (!done.get()) { again.invoke(bridge, root, ""); listings.incrementAndGet() } }.apply { start() }
         (0 until 4).map { t ->
             Thread {
                 for (i in 0 until 60) {
@@ -403,6 +403,32 @@ class PhoneFolderBridgeVmTest {
         assertEquals(3L, shadow("b.txt").length())
         assertFalse(shadow("a.txt").exists())
         assertEquals("", File(context.filesDir, "phonefolders.journal").readText())
+    }
+
+    @Test fun aNameThatDiffersOnlyInCaseIsTheNewName() {
+        shell("printf mine > $PHONE/foo; mkdir $PHONE/dir; printf in > $PHONE/dir/f; printf text > $PHONE/note.txt")
+        list { shadow("foo").exists() && shadow("dir").exists() && shadow("note.txt").exists() }
+        for ((from, to) in listOf("foo" to "Foo", "dir" to "Dir", "note.txt" to "Note.TXT")) {
+            assertEquals("$from to $to", 0, ask("RENAME", shadow(from).path, shadow(to).path))
+        }
+        assertEquals(setOf("Foo", "Dir", "Note.TXT"), onPhone())
+        assertEquals(setOf("Foo", "Dir", "Note.TXT"), tree.list()!!.toSet())
+        assertEquals("mine", shell("cat $PHONE/Foo"))
+        assertEquals("in", shell("cat $PHONE/Dir/f"))
+        assertEquals("", File(context.filesDir, "phonefolders.journal").readText())
+    }
+
+    @Test fun whatAnotherAppAddsAndRemovesShowsWhileTheFolderIsOpen() {
+        shell("mkdir $PHONE/sub")
+        list { shadow("sub").isDirectory }
+        assertEquals(0, ask("LIST", shadow("sub").path))
+        // nothing asks for the folder again: what comes is what Android told of
+        shell("printf new > $PHONE/added.txt; printf new > $PHONE/sub/deeper.txt")
+        waitFor("the added file") { shadow("added.txt").exists() }
+        waitFor("the added file in a folder") { shadow("sub/deeper.txt").exists() }
+        shell("mv $PHONE/added.txt $PHONE/moved.txt; rm $PHONE/sub/deeper.txt")
+        waitFor("the renamed file") { shadow("moved.txt").exists() && !shadow("added.txt").exists() }
+        waitFor("the removal") { !shadow("sub/deeper.txt").exists() }
     }
 
     @Test fun aChangeIsMadeInTheFolderThatIsOpenWhateverHasItsName() {
