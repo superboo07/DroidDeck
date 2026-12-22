@@ -13,14 +13,21 @@ bash .devcontainer/enable-plugins.sh
 
 # The Gradle daemon exits when idle: it, the Kotlin daemon and lint at 4 GB each ran
 # a 16 GB host out of memory. Kotlin keeps 4 GB, as 3 GB starved a full compile (half
-# its time collecting garbage). Compiling Kotlin in-process instead would save the JVM
+# its time collecting garbage), and gets 8 GB on a host with 24 GB or more: the compile
+# of a cancelled build stays in the daemon, and beside another one it fills 4 GB. A
+# full daemon exits rather than collect garbage without end. Compiling Kotlin in-process instead would save the JVM
 # but compiles the module from scratch. Kotlin keeps its incremental caches in memory
 # and writes them only when a compile succeeds: a failed one otherwise makes the next
 # compile start over.
 props=/root/.gradle/gradle.properties
 mkdir -p /root/.gradle
 touch "$props"
-for setting in kotlin.daemon.jvmargs=-Xmx4g org.gradle.daemon.idletimeout=600000 \
+heap=4g
+[ "$(awk '/^MemTotal:/ { print int($2 / 1048576) }' /proc/meminfo)" -ge 24 ] && heap=8g
+kotlin="kotlin.daemon.jvmargs=-Xmx$heap -XX:+UseParallelGC -XX:GCTimeLimit=60 -XX:GCHeapFreeLimit=10 -XX:+ExitOnOutOfMemoryError"
+# what this script wrote before; a value of your own stays
+sed -i "s/^kotlin\.daemon\.jvmargs=-Xmx4g\$/$kotlin/" "$props"
+for setting in "$kotlin" org.gradle.daemon.idletimeout=600000 \
 	kotlin.compiler.keepIncrementalCompilationCachesInMemory=true; do
 	grep -q "^${setting%%=*}=" "$props" || printf '%s\n' "$setting" >> "$props"
 done
