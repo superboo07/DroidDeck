@@ -54,4 +54,62 @@ class AppImageManagerVmTest {
         assertEquals("2", File(dir, "version").readText().trim())
         assertNull(AppImageManager.replacedImage(dir))
     }
+
+    /** Another program that holds the flock of [file], as droiddeck-appimage-run does, until it is closed. */
+    private fun program(file: File, how: String): java.io.Closeable? {
+        val process = ProcessBuilder("/system/bin/sh", "-c", "exec 8<\"$1\"; flock $how -n 9 9<&8 && echo held && read x", "sh", file.path)
+            .redirectErrorStream(true).start()
+        val said = process.inputStream.bufferedReader().readLine()
+        if (said == "held") return java.io.Closeable { process.outputStream.close(); process.waitFor() }
+        assertNull(said)
+        return null
+    }
+
+    @Test fun theAppAndItsProgramsKeepEachOthersLocks() {
+        val lock = File(dir, ".lock")
+        FileLock.take(lock)!!.use { assertNull(program(lock, "-x")) }
+        program(lock, "-x")!!.use { assertNull(FileLock.take(lock)) }
+        val version = File(dir, "app-1").apply { mkdirs() }
+        program(version, "-s")!!.use {
+            assertNull(FileLock.take(version))
+            program(version, "-s")!!.close()
+        }
+        FileLock.take(version)!!.use { assertNull(program(version, "-s")) }
+    }
+
+    @Test fun aRunningAppKeepsItsFilesThroughAnUpdateAndARemoval() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val id = "vm-test"
+        val dir = AppImageManager.dir(context, id).apply { deleteRecursively(); mkdirs() }
+        fun unpacked(work: File, text: String): File {
+            File(work, "app").mkdirs()
+            File(work, "app/AppRun").writeText(text)
+            File(work, AppImageManager.IMAGE).writeText(text)
+            return work
+        }
+        try {
+            File(dir, ".instance").writeText("one")
+            File(dir, "name").writeText("Test")
+            assertTrue(AppImageManager.putInPlace(unpacked(File(dir, ".import-1"), "old"), dir))
+            val first = File(dir, "app").canonicalFile
+            program(first, "-s")!!.use {
+                assertTrue(AppImageManager.putInPlace(unpacked(File(dir, ".import-2"), "newer"), dir))
+                assertTrue(AppImageManager.list(context).any { it.id == id })
+                assertEquals("old", File(first, "AppRun").readText())
+                assertEquals("newer", File(dir, "app/AppRun").readText())
+            }
+            AppImageManager.list(context)
+            assertFalse(first.exists())
+            val second = File(dir, "app").canonicalFile
+            program(second, "-s")!!.use {
+                assertTrue(AppImageManager.remove(context, id, "one"))
+                assertFalse(AppImageManager.list(context).any { it.id == id })
+                assertEquals("newer", File(second, "AppRun").readText())
+            }
+            AppImageManager.list(context)
+            assertFalse(dir.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
