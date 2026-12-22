@@ -52,8 +52,19 @@ internal object NativeFiles {
         if (error == OsConstants.ENOENT) return false
         if (error != OsConstants.ENOSYS) throw ErrnoException("rename", error)
         val between = File(a.parentFile, ".dd-part-" + UUID.randomUUID())
-        if (!b.renameTo(between)) return false
-        Os.rename(a.path, b.path)
+        try {
+            Os.rename(b.path, between.path)
+        } catch (e: ErrnoException) {
+            if (e.errno == OsConstants.ENOENT) return false
+            throw e
+        }
+        try {
+            Os.rename(a.path, b.path)
+        } catch (e: ErrnoException) {
+            Os.rename(between.path, b.path)
+            if (e.errno == OsConstants.ENOENT) return false
+            throw e
+        }
         Os.rename(between.path, a.path)
         return true
     }

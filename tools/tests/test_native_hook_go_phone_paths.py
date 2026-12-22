@@ -196,7 +196,10 @@ func main() {
 		// a child started in another folder leaves this program's as it is
 		c := exec.Command(os.Args[0], "/")
 		c.Dir = os.Args[3]
-		c.Run()
+		if err := c.Run(); err != nil {
+			fmt.Println(err)
+			return
+		}
 		_, again := os.Stat(os.Args[4])
 		fmt.Println(err == nil, again == nil)
 		return

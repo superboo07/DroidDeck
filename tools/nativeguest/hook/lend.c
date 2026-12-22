@@ -329,6 +329,8 @@ static int lent_chmod_marked(int dirfd, const char *path, mode_t mode, int flags
     unsigned was, given;
     mode &= 07777;
     int saved = errno, ret = -2, err = 0;
+    // fchmod() of an O_PATH descriptor is the kernel's to refuse
+    if (!path && (call_orig_syscall(SYS_fcntl, (unsigned long)dirfd, F_GETFL, 0, 0, 0, 0) & O_PATH)) return -2;
     int fd = lent_open(dirfd, path, flags);
     if (fd < 0 && lent_exhausted(errno)) return -1;
     if (fd >= 0 && lent_stat(fd, &st) && (mode & lent_mark(st.st_mode))) {

@@ -9,6 +9,9 @@ drop_link() {
       rm -f -- "$aside/link"
     else
       mv -nT -- "$aside/link" "$1"
+      if [ -e "$aside/link" ] || [ -L "$aside/link" ]; then
+        mv -nT -- "$aside/link" "$1-${aside##*.}"
+      fi
     fi
   fi
   rmdir -- "$aside"

@@ -477,7 +477,11 @@ class NativeHookProgramCacheTest(unittest.TestCase):
 
         def start(program):
             while not done.is_set():
-                result = self.start(program)
+                try:
+                    result = self.start(program)
+                except Exception as e:
+                    failed.append(e)
+                    return
                 if result.stdout != "ran\n":
                     failed.append(result)
 
@@ -496,6 +500,9 @@ class NativeHookProgramCacheTest(unittest.TestCase):
             t.start()
         for t in threads:
             t.join()
+        for e in failed:
+            if isinstance(e, unittest.SkipTest):
+                raise e
         self.assertEqual(failed, [])
 
     def test_a_copy_that_cannot_be_made_leaves_the_link_another_uses(self):

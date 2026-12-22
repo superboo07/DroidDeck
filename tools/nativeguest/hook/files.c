@@ -27,7 +27,10 @@ static inline int open_needs_mode(int flags) {
 static __thread int t_repaired_n;
 
 static void repaired_dirs_done(void) {
-    for (; t_repaired_n > 0; t_repaired_n--) lend_unlock();
+    while (t_repaired_n > 0) {
+        t_repaired_n--;
+        lend_unlock();
+    }
 }
 
 static int give_dir_owner_rights(int dirfd, const char *name) {
@@ -555,6 +558,13 @@ int openat2(int dirfd, const char *pathname, struct ddnatv_open_how *how, size_t
             errno = EINVAL;
             return -1;
         }
+        // a field this kernel would not know, as it answers
+        for (size_t i = sizeof(struct ddnatv_open_how); i < usize; i++) {
+            if (((const unsigned char *)how)[i]) {
+                errno = E2BIG;
+                return -1;
+            }
+        }
         // the app opens a chosen folder's files by name, where no resolve restriction can be kept: the caller walks the path itself
         if (how->resolve) {
             errno = ENOSYS;
@@ -710,7 +720,8 @@ FILE *freopen(const char *pathname, const char *mode, FILE *stream) {
         }
         close(fd);
         if (!e) fseeko(made, 0, (flags & O_APPEND) ? SEEK_END : SEEK_SET);
-        funlockfile(stream);
+        // libc has freed a stream that its freopen() failed for, except its own three
+        if (made || (number >= 0 && spare < 0) || stream == stdin || stream == stdout || stream == stderr) funlockfile(stream);
         if (e) {
             if (made) {
                 fclose(made);

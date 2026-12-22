@@ -377,9 +377,9 @@ class NativeHookDirRightsTest(unittest.TestCase):
         return int(modes[0], 8)
 
     @staticmethod
-    def changes(folder, programs):
+    def changes(folder, programs, first):
         """The modes a program without the hook sees while the others run, one after the other"""
-        seen = [stat.S_IMODE(folder.stat().st_mode)]
+        seen = [first]
         while any(p.poll() is None for p in programs):
             for _ in range(200):
                 now = stat.S_IMODE(folder.stat().st_mode)
@@ -391,10 +391,10 @@ class NativeHookDirRightsTest(unittest.TestCase):
         folder = self.folder("seen")
         folder.chmod(0o555)
         loops = [self.start("/seen", "loop", "300") for _ in range(4)]
-        self.assertEqual(self.changes(folder, loops), [0o555, 0o4755])
+        self.assertEqual(self.changes(folder, loops, 0o555), [0o555, 0o4755])
         self.assertEqual([p.communicate(timeout=60)[0] for p in loops], ["0\n"] * 4)
         loops = [self.start("/seen", "loop", "300")]
-        self.assertEqual(self.changes(folder, loops), [0o4755])
+        self.assertEqual(self.changes(folder, loops, 0o4755), [0o4755])
         self.assertEqual(loops[0].communicate(timeout=60)[0], "0\n")
         self.assertEqual(self.shown("/seen"), 0o555)
 

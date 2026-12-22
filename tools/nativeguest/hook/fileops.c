@@ -245,16 +245,20 @@ static const char *walk_guest_path(const char *path, char *buf, size_t size, int
     return buf;
 }
 
+// NULL and errno when the mode to show cannot be told; a file that is gone by now is shown as it was
 static const struct stat *walk_stat(const char *path, const struct stat *st, int nofollow, struct stat *shown) {
     if (!st || !(st->st_mode & lent_mark(st->st_mode))) return st;
     *shown = *st;
-    return lent_present_stat(shown, AT_FDCWD, path, nofollow ? AT_SYMLINK_NOFOLLOW : 0) == 0 ? shown : st;
+    if (lent_present_stat(shown, AT_FDCWD, path, nofollow ? AT_SYMLINK_NOFOLLOW : 0) == 0) return shown;
+    return lent_exhausted(errno) ? NULL : st;
 }
 
 static int walk_nftw_cb(const char *path, const struct stat *st, int type, struct FTW *ftwbuf) {
     char buf[PATH_MAX];
     struct stat shown;
-    st = walk_stat((t_walk.flags & FTW_CHDIR) ? path + ftwbuf->base : path, st, t_walk.flags & FTW_PHYS, &shown);
+    // with FTW_CHDIR a folder is reported after its contents from inside it
+    const char *name = !(t_walk.flags & FTW_CHDIR) ? path : type == FTW_DP || !path[ftwbuf->base] ? "." : path + ftwbuf->base;
+    if (st && !(st = walk_stat(name, st, t_walk.flags & FTW_PHYS, &shown))) return -1;
     struct FTW guest_ftw = *ftwbuf;
     return t_walk.nftw_fn(walk_guest_path(path, buf, sizeof(buf), &guest_ftw.base), st, type, &guest_ftw);
 }
@@ -262,7 +266,7 @@ static int walk_nftw_cb(const char *path, const struct stat *st, int type, struc
 static int walk_ftw_cb(const char *path, const struct stat *st, int type) {
     char buf[PATH_MAX];
     struct stat shown;
-    st = walk_stat(path, st, 0, &shown);
+    if (st && !(st = walk_stat(path, st, 0, &shown))) return -1;
     return t_walk.ftw_fn(walk_guest_path(path, buf, sizeof(buf), NULL), st, type);
 }
 

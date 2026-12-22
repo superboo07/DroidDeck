@@ -416,6 +416,7 @@ static i64 with_execve(const struct gosys_hdr *h, u32 *held, i64 a0, i64 a1, i64
 #define PH_LINE (SLOT_ENV + 4096) // 12K, to the slot's end
 #define E_PERM 1
 #define E_NOENT 2
+#define E_2BIG 7
 #define E_IO 5
 #define E_ACCES 13
 #define E_EXIST 17
@@ -1683,6 +1684,11 @@ static i64 lent_chmod_marked(i64 notes, char *text, i64 dirfd, const char *path,
     i64 fd = lent_open(dirfd, path, flags), r = 1;
     u64 *sb = LENT_SB(text, 0), *then = LENT_SB(text, 1), *at = LENT_SB(text, 2);
     char link[40];
+    // fchmod() of an O_PATH descriptor is the kernel's to refuse
+    if (!path) {
+        i64 had = sc(NR_FCNTL, dirfd, 3 /* F_GETFL */, 0, 0, 0, 0);
+        if (had >= 0 && (had & O_PATH_)) return r;
+    }
     if (fd < 0 && lent_exhausted(fd)) return fd;
     if (fd < 0 || sc(NR_FSTAT, fd, (i64)sb, 0, 0, 0, 0) != 0 || !(mode & lent_mark(lent_mode_of(sb)))) {
         lent_close(fd, dirfd);
@@ -1798,6 +1804,9 @@ static i64 with_paths(const struct gosys_hdr *h, u32 *held, i64 nr, i64 *a, int 
         if ((in_tree && (nr == NR_SYMLINKAT || nr == NR_MKNODAT || nr == NR_LINKAT)) ||
             (nr == NR_LINKAT && ph_in(st, ph_at(st, slot + PH_LINE, a[2], (const char *)a[3], slot + SLOT_ARGV + 4096))))
             return -E_PERM;
+        // an empty name is the descriptor's own file only for calls that take AT_EMPTY_PATH
+        if (in_tree && (nr == NR_OPENAT || nr == NR_OPENAT2 || nr == NR_MKDIRAT || nr == NR_UNLINKAT) && a[1] && !((const char *)a[1])[0])
+            return -E_NOENT;
         // flags the kernel refuses are refused before anything is asked of the app
         if (in_tree && nr == NR_UNLINKAT && (a[2] & ~(i64)AT_REMOVEDIR_)) return -E_INVAL;
         // and the kernel never hands out a descriptor that writes a shadow (hook/phonefolders.c phone_open_first)
@@ -1808,6 +1817,8 @@ static i64 with_paths(const struct gosys_hdr *h, u32 *held, i64 nr, i64 *a, int 
             // the app opens these files by name, where no resolve restriction can be kept: the caller walks the path
             const u64 *how = (const u64 *)a[2];
             if (!how || a[3] < 24 || !ph_how_valid(how[0], how[1])) return -E_INVAL;
+            for (i64 k = 24; k < a[3]; k++)
+                if (((const unsigned char *)how)[k]) return -E_2BIG;
             if (how[2]) return -E_NOSYS;
             i64 b[6] = { a[0], a[1], (i64)how[0], (i64)how[1], 0, 0 };
             if (ph_open_first(b[2], host)) return ph_after(st, slot, NR_OPENAT, b, -E_ACCES);
