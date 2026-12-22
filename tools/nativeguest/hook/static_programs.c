@@ -336,37 +336,47 @@ static int program_cache_remove(int dir, const char *dir_path, const char *entry
     return 1;
 }
 
+// Whether the process `pid`, which has no command line, is one whose exec is not done; not one that has ended
+// or is the kernel's own
+static int program_in_exec(const char *pid) {
+    char file[64], real[PATH_MAX], exe[8];
+    struct stat st;
+    snprintf(file, sizeof(file), "/proc/%.20s/exe", pid);
+    const char *at = proc_pid_path(file, real, sizeof(real));
+    if (raw_readlinkat(AT_FDCWD, at ? at : file, exe, sizeof(exe)) > 0) return 1;
+    if (errno != EACCES) return 0;
+    snprintf(file, sizeof(file), "/proc/%.20s/stat", pid);
+    at = proc_pid_path(file, real, sizeof(real));
+    return raw_fstatat(AT_FDCWD, at ? at : file, &st, 0) == 0 && st.st_uid == (uid_t)call_orig_syscall(SYS_geteuid, 0, 0, 0, 0, 0, 0);
+}
+
 // Whether the process `pid` is being started from the copy `name` through ld.so or libddexec.so: its exec has let go
 // of the lock, and the copy is opened after that, by the name in the command line. One whose exec is not done has no
-// command line yet and may be started from any copy.
+// command line yet: it is waited for, and may be started from any copy when it stays without one.
 static int program_cache_starting(const char *pid, const char *name) {
-    char file[64], real[PATH_MAX], exe[8], *text = malloc(65536);
+    char file[64], real[PATH_MAX], *text = malloc(65536);
     if (!text) return 1;
     snprintf(file, sizeof(file), "/proc/%.20s/cmdline", pid);
     const char *at = proc_pid_path(file, real, sizeof(real));  // a restored session lists its old ids
-    int fd = (int)call_orig_syscall(SYS_openat, AT_FDCWD, (unsigned long)(at ? at : file), O_RDONLY | O_CLOEXEC, 0, 0, 0), found = 0;
-    if (fd < 0) {
-        found = lent_exhausted(errno);
-        free(text);
-        return found;
-    }
     size_t used = 0, len = strlen(name);
-    for (long n; used < 65535 && (n = call_orig_syscall(SYS_read, (unsigned long)fd, (unsigned long)(text + used), 65535 - used, 0, 0, 0)) > 0;)
-        used += (size_t)n;
-    call_orig_syscall(SYS_close, (unsigned long)fd, 0, 0, 0, 0, 0);
-    text[used] = '\0';
-    if (!used) {
-        // nor has one that has ended, or that is the kernel's own
-        struct stat st;
-        snprintf(file, sizeof(file), "/proc/%.20s/exe", pid);
-        at = proc_pid_path(file, real, sizeof(real));
-        found = raw_readlinkat(AT_FDCWD, at ? at : file, exe, sizeof(exe)) > 0;
-        if (!found && errno == EACCES) {
-            snprintf(file, sizeof(file), "/proc/%.20s/stat", pid);
-            at = proc_pid_path(file, real, sizeof(real));
-            found = raw_fstatat(AT_FDCWD, at ? at : file, &st, 0) == 0 && st.st_uid == (uid_t)call_orig_syscall(SYS_geteuid, 0, 0, 0, 0, 0, 0);
+    int found = 0;
+    for (int tries = 0; !used; tries++) {
+        int fd = (int)call_orig_syscall(SYS_openat, AT_FDCWD, (unsigned long)(at ? at : file), O_RDONLY | O_CLOEXEC, 0, 0, 0);
+        if (fd < 0) {
+            found = errno == EMFILE || errno == ENFILE || errno == ENOMEM;
+            break;
         }
+        for (long n; used < 65535 && (n = call_orig_syscall(SYS_read, (unsigned long)fd, (unsigned long)(text + used), 65535 - used, 0, 0, 0)) > 0;)
+            used += (size_t)n;
+        call_orig_syscall(SYS_close, (unsigned long)fd, 0, 0, 0, 0, 0);
+        if (used || !program_in_exec(pid)) break;
+        if (tries == 100) {
+            found = 1;
+            break;
+        }
+        nanosleep(&(struct timespec){ 0, 1000000 }, NULL);
     }
+    text[used] = '\0';
     for (size_t i = 0; !found && i < used; i += strlen(text + i) + 1) {
         size_t arg = strlen(text + i);
         found = arg > len && text[i + arg - len - 1] == '/' && !strcmp(text + i + arg - len, name);
