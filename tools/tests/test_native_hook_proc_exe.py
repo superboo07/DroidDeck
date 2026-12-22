@@ -125,6 +125,20 @@ class NativeHookProcExeTest(unittest.TestCase):
         link = f"/proc/{pid}/exe"
         self.assertEqual("/usr/bin/kwin_wayland", self.readlink(link)[link])
 
+    def test_a_program_that_runs_from_a_copy_is_named_by_its_own_path(self):
+        cache = self.root / "var/cache/droiddeck-programs"
+        cache.mkdir(parents=True)
+        copy = cache / "1-2-3"
+        shutil.copy(Path(self.tmp.name) / "sleeper", copy)
+        beside = cache / "1-2-3.exe"
+        beside.symlink_to(self.kwin)
+        pid = self.start(loader=True, real_exe=str(self.kwin), program=copy)
+        link = f"/proc/{pid}/exe"
+        self.assertEqual("/usr/bin/kwin_wayland", self.readlink(link)[link])
+        beside.unlink()
+        beside.symlink_to(self.bound)
+        self.assertEqual(os.readlink(link), self.readlink(link)[link])
+
     def test_a_descriptor_for_the_process_directory_gives_the_same_program(self):
         pid = self.start(loader=True, real_exe=str(self.kwin), program=self.kwin)
         at = f"at:/proc/{pid}"

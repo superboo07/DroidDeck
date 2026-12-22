@@ -7,6 +7,7 @@ import threading
 import time
 import unittest
 
+from tools.tests.test_native_hook_cmdline import DDEXEC, DDEXEC_FLAGS
 from tools.tests.test_usr2_preload import runner, starts_programs
 
 HOOK_BUILD = Path(__file__).resolve().parents[1] / "nativeguest/build.sh"
@@ -58,6 +59,53 @@ void _start(void) {
   __asm__ volatile("svc #0" : : "r"(code), "r"(nr));
   for (;;) {}
 }
+"""
+
+# readlinkat() and write() only, as a program that needs no other call changed: the links in its arguments,
+# "@DIR" for "exe" in the folder DIR, "#LINK" for "" on LINK itself, "+" for a wait until its input ends
+LINKS = r"""
+static long call(long nr, long a, long b, long c, long d) {
+  register long x0 __asm__("x0") = a;
+  register long x1 __asm__("x1") = b;
+  register long x2 __asm__("x2") = c;
+  register long x3 __asm__("x3") = d;
+  register long x8 __asm__("x8") = nr;
+  __asm__ volatile("svc #0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x3), "r"(x8) : "memory");
+  return x0;
+}
+static long readlinkat(long dir, const char *path, char *buf, long size) {
+  register long x0 __asm__("x0") = dir;
+  register const char *x1 __asm__("x1") = path;
+  register char *x2 __asm__("x2") = buf;
+  register long x3 __asm__("x3") = size;
+  __asm__ volatile("mov x8, #78\n svc #0" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x3) : "x8", "memory");
+  return x0;
+}
+__attribute__((used)) void run(long *sp) {
+  char **argv = (char **)(sp + 1), buf[4096];
+  for (long i = 1; i < sp[0]; i++) {
+    const char *path = argv[i];
+    long dir = -100, n;
+    if (path[0] == '+') {
+      call(64, 1, (long)"ready\n", 6, 0);
+      while (call(63, 0, (long)buf, 1, 0) > 0) {}
+      continue;
+    }
+    if (path[0] == '@') {
+      dir = call(56, -100, (long)(path + 1), 040000, 0);
+      path = "exe";
+    } else if (path[0] == '#') {
+      dir = call(56, -100, (long)(path + 1), 010000000 | 0100000, 0);
+      path = "";
+    }
+    n = readlinkat(dir, path, buf, sizeof(buf));
+    if (n > 0) call(64, 1, (long)buf, n, 0);
+    call(64, 1, (long)"\n", 1, 0);
+  }
+  call(94, 0, 0, 0, 0);
+  for (;;) {}
+}
+__attribute__((naked)) void _start(void) { __asm__("mov x0, sp\n bl run"); }
 """
 
 # its end far beyond its code's reach (a branch reaches 128 MiB)
@@ -290,6 +338,12 @@ class NativeHookProgramCacheTest(unittest.TestCase):
         (tmp / "plain.c").write_text(PLAIN)
         cls.plain = tmp / "plain"
         subprocess.run([cls.cc, "-O1", "-static", "-nostdlib", "-o", str(cls.plain), str(tmp / "plain.c")], check=True)
+        (tmp / "links.c").write_text(LINKS)
+        cls.links = tmp / "links"
+        subprocess.run([cls.cc, "-O1", "-static", "-nostdlib", "-ffreestanding", "-o", str(cls.links), str(tmp / "links.c")], check=True)
+        cls.ddexec = tmp / "app/libddexec.so"
+        cls.ddexec.parent.mkdir()
+        subprocess.run([cls.cc, *DDEXEC_FLAGS, "-o", str(cls.ddexec), str(DDEXEC)], check=True)
         (tmp / "far.c").write_text(FAR)
         cls.far = tmp / "far"
         subprocess.run([cls.cc, "-O1", "-static", "-o", str(cls.far), str(tmp / "far.c")], check=True, capture_output=True)
@@ -308,11 +362,13 @@ class NativeHookProgramCacheTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def command(self, program, *args):
+    def command(self, program, *args, loader=None):
         if not starts_programs(self.cc):
             self.skipTest("the kernel here cannot start an aarch64 program (no binfmt_misc)")
         env = {k: v for k, v in os.environ.items() if k not in ("LD_PRELOAD", "DDNATV_ROOT")}
         hook_env = {"DDNATV_ROOT": str(self.root), "LD_PRELOAD": str(self.hook)}
+        if loader:
+            hook_env["DDNATV_EXEC"] = str(loader)
         if self.prefix:
             cmd = list(self.prefix) + [arg for key, value in hook_env.items() for arg in ("-E", f"{key}={value}")]
         else:
@@ -320,8 +376,8 @@ class NativeHookProgramCacheTest(unittest.TestCase):
             env.update(hook_env)
         return cmd + [str(self.launcher), str(program), *args], env
 
-    def start(self, program, *args):
-        cmd, env = self.command(program, *args)
+    def start(self, program, *args, loader=None):
+        cmd, env = self.command(program, *args, loader=loader)
         return subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=120)
 
     def cache_entries(self, program):
@@ -357,6 +413,47 @@ class NativeHookProgramCacheTest(unittest.TestCase):
         result = self.start(program, "exe", str(link))
         self.assertEqual(result.stdout.split(), [str(program), "somewhere/else", "4", str(program)], result)
         self.assertEqual(len(self.cache_entries(program)), 1)
+
+    def test_a_static_program_a_loader_started_knows_its_own_path(self):
+        program = self.root / "usr/bin/static-loaded"
+        shutil.copy2(self.static, program)
+        link = self.root / "usr/bin/c-link"
+        link.symlink_to("somewhere/else")
+        # the loader's own path is another in each installation of the app
+        for name in ("libddexec.so", "again.so"):
+            loader = self.ddexec.with_name(name)
+            if not loader.exists():
+                shutil.copy2(self.ddexec, loader)
+            result = self.start(program, "exe", str(link), loader=loader)
+            self.assertEqual(result.stdout.split(), [str(program), "somewhere/else", "4", str(program)], result)
+            self.assertEqual(len(self.cache_entries(program)), 1)
+
+    def test_a_static_program_with_no_other_call_to_change_knows_its_own_path(self):
+        program = self.root / "usr/bin/links"
+        shutil.copy2(self.links, program)
+        folder = self.root / "usr/bin/itself"
+        folder.symlink_to("/proc/self")
+        asked = ["/proc/self/exe", "/proc/thread-self/exe", "@/proc/self", f"#{folder}/exe", f"{folder}/exe", "/proc//self/exe",
+                 "/proc/self/../self/exe"]
+        result = self.start(program, *asked)
+        self.assertEqual(result.stdout.splitlines()[0], str(program), result)
+        result = self.start(program, *asked, str(folder), "/no/such/exe", loader=self.ddexec)
+        self.assertEqual(result.stdout.split("\n"), [str(program)] * len(asked) + ["/proc/self", "", ""], result)
+
+    def test_a_static_program_is_not_told_that_another_one_is_itself(self):
+        program = self.root / "usr/bin/links-of-another"
+        shutil.copy2(self.links, program)
+        other = self.root / "usr/bin/another"
+        shutil.copy2(self.links, other)
+        cmd, env = self.command(other, "+", loader=self.ddexec)
+        with subprocess.Popen(cmd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as running:
+            self.assertEqual(running.stdout.readline(), "ready\n")
+            pid = running.pid
+            result = self.start(program, f"/proc/{pid}/exe", f"@/proc/{pid}", f"#/proc/{pid}/exe", f"/proc/{pid}/task/{pid}/exe",
+                                "/proc/self/exe", loader=self.ddexec)
+            kernel = os.readlink(f"/proc/{pid}/exe")
+            running.communicate("", timeout=60)
+        self.assertEqual(result.stdout.splitlines(), [kernel] * 4 + [str(program)], result)
 
     def test_a_static_program_without_a_note_still_knows_its_own_path(self):
         program = self.root / "usr/bin/static-no-note"

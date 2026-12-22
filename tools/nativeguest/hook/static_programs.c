@@ -246,10 +246,10 @@ static int go_disabled(void);
 // A program is never changed where it is: it may be the user's own (a download, a build, a file in a
 // chosen folder). A patched copy of it is kept in the rootfs' program cache and started in its place.
 // A copy is named for the file it was made from (its device and inode) and for what it was made of: its
-// path, size and modification and change times, the rootfs, the code Go programs are given and whether
-// that is off. A file that needs nothing gets a ".none" entry, so it is not scanned again. Beside each
-// entry is the path it was made for (".src", or the ".none" entry itself), by which entries of programs
-// that are gone or changed are removed, and the cache is kept under DDNATV_PROGRAM_CACHE_MAX. Whoever makes a
+// path, size and modification and change times, the rootfs, whether libddexec.so starts it, the code Go
+// programs are given and whether that is off. A file that needs nothing gets a ".none" entry, so it is not
+// scanned again. Beside each entry is the path it was made for (".src", or the ".none" entry itself), by
+// which entries of programs that are gone or changed are removed, and the cache is kept under DDNATV_PROGRAM_CACHE_MAX. Whoever makes a
 // copy or starts one shares a lock on the folder until the program runs; only who has it alone removes entries,
 // and none that a program runs from.
 #define DDNATV_PROGRAM_CACHE "/var/cache/droiddeck-programs"
@@ -269,7 +269,7 @@ static int program_cache_dir(char *dir, size_t size) {
 }
 
 // The path is part of it: a copy tells a Go program where it was started from (go_make_header)
-static void program_cache_key(const char *path, const struct stat *st, int go_only, char *buf, size_t size) {
+static void program_cache_key(const char *path, const struct stat *st, int go_only, int loaded, char *buf, size_t size) {
     unsigned fingerprint = 0;
     const char *off = "";
 #ifdef DDNATV_HAVE_GOSYS
@@ -280,13 +280,31 @@ static void program_cache_key(const char *path, const struct stat *st, int go_on
     char text_path[PATH_MAX * 2 + 160];
     // the change time too: a program rewritten with its size and modification time kept is another
     // and the page size: the code a copy is given goes in pages of it (redirect_own_path)
-    snprintf(text, sizeof(text), "6 %lld %lld.%09ld %lld.%09ld %08x %d %ld %s%s", (long long)st->st_size,
+    snprintf(text, sizeof(text), "7 %lld %lld.%09ld %lld.%09ld %08x %d %d %ld %s%s", (long long)st->st_size,
              (long long)st->st_mtim.tv_sec, (long)st->st_mtim.tv_nsec, (long long)st->st_ctim.tv_sec,
-             (long)st->st_ctim.tv_nsec, fingerprint, go_only, sysconf(_SC_PAGESIZE), g_ddnatv_root, off);
+             (long)st->st_ctim.tv_nsec, fingerprint, go_only, loaded, sysconf(_SC_PAGESIZE), g_ddnatv_root, off);
     snprintf(text_path, sizeof(text_path), "%s %s", text, path);
     uint64_t h = 1469598103934665603ull;
     for (const char *p = text_path; *p; p++) h = (h ^ (unsigned char)*p) * 1099511628211ull;
     snprintf(buf, size, "%llx-%llx-%016llx", (unsigned long long)st->st_dev, (unsigned long long)st->st_ino, (unsigned long long)h);
+}
+
+// Whether `file`, a mapping's name, is the copy of `program` in the cache: the link beside it says so
+static int is_program_copy(const char *file, const char *program) {
+    static const char deleted[] = " (deleted)";
+    char dir[PATH_MAX], cache[PATH_MAX], link[PATH_MAX], target[PATH_MAX];
+    size_t len = strlen(file), cut = sizeof(deleted) - 1;
+    if (!strstr(file, DDNATV_PROGRAM_CACHE "/") || snprintf(dir, sizeof(dir), "%s%s", g_ddnatv_root, DDNATV_PROGRAM_CACHE) >= (int)sizeof(dir) ||
+        !realpath(dir, cache))
+        return 0;
+    size_t in = strlen(cache);
+    if (strncmp(file, cache, in) != 0 || file[in] != '/' || strchr(file + in + 1, '/')) return 0;
+    if (len > cut && !strcmp(file + len - cut, deleted)) len -= cut;
+    if (snprintf(link, sizeof(link), "%.*s.exe", (int)len, file) >= (int)sizeof(link)) return 0;
+    long n = raw_readlinkat(AT_FDCWD, link, target, sizeof(target) - 1);
+    if (n <= 0) return 0;
+    target[n] = '\0';
+    return !strcmp(target, program);
 }
 
 // The path an entry of the cache was made for (see above), or "" when it does not say
@@ -574,104 +592,20 @@ static int patch_static_code(int fd, int wfd, const struct ddnatv_phdr *ph, int 
     return total;
 }
 
-#if defined(__aarch64__)
+#if defined(__aarch64__) && defined(DDNATV_HAVE_GOSYS)
+#define DDNATV_HAVE_OWN_PATH 1
 // ---- A static program's own path ---------------------------------------------------------------
-// A copy started in a program's place reads the copy's path from /proc/self/exe, where a program looks
-// for the files it came with. Its readlink calls go to the code below, added to the copy in segments of
-// its own, before the call is made: when the link asked for is the one to the copy (the kernel's answer
-// for it is the copy's path, "(deleted)" added or not), the call is made on a link beside the copy that
-// holds the program's path, so the kernel answers it as for the program (sizes, faults, errors); every
-// other call is made as it was. All registers but the result and the flags are kept.
+// A copy started in a program's place reads the copy's path from /proc/self/exe, or libddexec.so's when that
+// started it, where a program looks for the files it came with. Its readlink calls go to code added to the
+// copy in segments of its own (gosys/ownpath.c), which answers for the program's own link from a link beside
+// the copy that holds the program's path. Every other call is made as it was.
 //
-// Data at the code's end, written by the hook: the length of the copy's path, the stack the code takes
-// to read a link into, the copy's path and the path of the link.
-__asm__(
-    ".pushsection .rodata.ddnatv_exe_stub, \"a\"\n"
-    ".balign 8\n"
-    ".globl ddnatv_exe_stub\n.hidden ddnatv_exe_stub\n"
-    "ddnatv_exe_stub:\n"
-    "  hint #34\n"                // bti c: the program's code may be guarded
-    "  sub sp, sp, #96\n"
-    "  stp x0, x1, [sp]\n"
-    "  stp x2, x3, [sp, #16]\n"
-    "  stp x4, x5, [sp, #32]\n"
-    "  stp x6, x7, [sp, #48]\n"
-    "  stp x8, x9, [sp, #64]\n"
-    "  mrs x9, nzcv\n"
-    "  str x9, [sp, #80]\n"
-    "  cmp x8, #78\n"
-    "  b.ne 90f\n"
-    "  cbz x1, 90f\n"
-    "  adr x4, ddnatv_exe_stub_end\n"
-    "  ldr x5, [x4]\n"
-    "  ldr x6, [x4, #8]\n"
-    "  sub sp, sp, x6\n"
-    "  mov x2, sp\n"
-    "  add x3, x5, #11\n"
-    "  svc #0\n"
-    "  mov x7, x0\n"
-    "  cmp x7, x5\n"
-    "  b.eq 30f\n"
-    "  add x9, x5, #10\n"
-    "  cmp x7, x9\n"
-    "  b.ne 80f\n"
-    "  add x2, sp, x5\n"
-    "  adr x3, 70f\n"
-    "  mov x9, #10\n"
-    "21: ldrb w0, [x2], #1\n"
-    "  ldrb w1, [x3], #1\n"
-    "  cmp w0, w1\n"
-    "  b.ne 80f\n"
-    "  subs x9, x9, #1\n"
-    "  b.ne 21b\n"
-    "30: mov x2, sp\n"
-    "  add x3, x4, #16\n"
-    "  mov x9, x5\n"
-    "  cbz x9, 40f\n"
-    "31: ldrb w0, [x2], #1\n"
-    "  ldrb w1, [x3], #1\n"
-    "  cmp w0, w1\n"
-    "  b.ne 80f\n"
-    "  subs x9, x9, #1\n"
-    "  b.ne 31b\n"
-    "40: add sp, sp, x6\n"
-    "  add x1, x4, #17\n"
-    "  add x1, x1, x5\n"
-    "  ldr x0, [sp]\n"
-    "  ldp x2, x3, [sp, #16]\n"
-    "  mov x8, #78\n"
-    "  svc #0\n"
-    "  cmn x0, #2\n"             // the link is gone (ENOENT): the kernel's own answer
-    "  b.eq 90f\n"
-    "  ldr x1, [sp, #8]\n"
-    "  ldp x2, x3, [sp, #16]\n"
-    "  ldp x4, x5, [sp, #32]\n"
-    "  ldp x6, x7, [sp, #48]\n"
-    "  ldr x9, [sp, #80]\n"
-    "  msr nzcv, x9\n"
-    "  ldp x8, x9, [sp, #64]\n"
-    "  add sp, sp, #96\n"
-    "  ret\n"
-    "80: add sp, sp, x6\n"
-    "90: ldr x9, [sp, #80]\n"
-    "  msr nzcv, x9\n"
-    "  ldp x0, x1, [sp]\n"
-    "  ldp x2, x3, [sp, #16]\n"
-    "  ldp x4, x5, [sp, #32]\n"
-    "  ldp x6, x7, [sp, #48]\n"
-    "  ldp x8, x9, [sp, #64]\n"
-    "  add sp, sp, #96\n"
-    "  svc #0\n"
-    "  ret\n"
-    "70: .ascii \" (deleted)\"\n"
-    ".balign 8\n"
-    ".globl ddnatv_exe_stub_end\n.hidden ddnatv_exe_stub_end\n"
-    "ddnatv_exe_stub_end:\n"
-    ".popsection\n");
-extern const unsigned char ddnatv_exe_stub[], ddnatv_exe_stub_end[];
+// Data at the code's end, written by the hook: the length of the copy's path (for the 32-bit code also the
+// stack it takes to read a link into), the copy's path and the path of the link.
 
-// The same for 32-bit ARM programs, in ARM code: r7 is 85 (readlink) or 332 (readlinkat). The data at
-// its end holds 32-bit words.
+// The code for 32-bit ARM programs, in ARM code. It knows the link by the copy's path only: libddexec.so
+// starts no 32-bit programs. All registers but the result and the flags are kept. r7 is 85 (readlink) or
+// 332 (readlinkat). The data at its end holds 32-bit words.
 static const uint32_t a32_exe_stub[] = {
     0xe92d40ff, // push {r0-r7, lr}
     0xe10f4000, // mrs r4, apsr
@@ -1168,7 +1102,7 @@ static void exe_ph_write(unsigned char *e, int is64, const struct exe_ph *p) {
 // Sends the readlink calls of the static program in `wfd` (a copy, at `copy` as the kernel names it) to
 // the code above, which answers the link to the copy from the link `link`: 1 when done, 0 when it makes
 // none, -1 on a failure to write, -2 when the code cannot be put where its calls reach it (the copy then
-// runs with its own path).
+// runs with its own path). With no `copy` nothing is written: 1 when it makes any.
 //
 // The code goes in a segment after everything the program maps, its offset in the file as far from the
 // first segment's as its address is; for calls that do not reach that far, in the free addresses
@@ -1222,10 +1156,14 @@ static int redirect_own_path(int wfd, const char *copy, const char *link) {
     }
     exe_drop_unsafe(sites, &nsites, codes, ncodes);
     if (nsites == 0) goto out;
+    if (!copy) {
+        result = 1;
+        goto out;
+    }
 
-    size_t stub = arm ? sizeof(a32_exe_stub) : (size_t)(ddnatv_exe_stub_end - ddnatv_exe_stub);
+    size_t stub = arm ? sizeof(a32_exe_stub) : sizeof(own_path_code);
     size_t word = is64 ? 8 : 4, copy_len = strlen(copy), link_len = strlen(link);
-    size_t data = 2 * word + copy_len + 1 + link_len + 1;
+    size_t head = is64 ? word : 2 * word, data = head + copy_len + 1 + link_len + 1;
     uint64_t thunks = 0;
     for (int i = 0; i < nsites; i++) thunks += exe_thunk_size(&sites[i]);
     uint64_t table_max = (uint64_t)(phnum + EXE_MAX_REGIONS) * phent;
@@ -1302,13 +1240,16 @@ static int redirect_own_path(int wfd, const char *copy, const char *link) {
         if (arm) {
             for (size_t k = 0; k < sizeof(a32_exe_stub) / 4; k++) wr32(seg + stub_at[r] + k * 4, a32_exe_stub[k]);
         } else {
-            memcpy(seg + stub_at[r], ddnatv_exe_stub, stub);
+            memcpy(seg + stub_at[r], own_path_code, stub);
         }
-        uint64_t stack = (copy_len + 11 + 15) & ~15ull;
-        if (is64) { wr64(d, copy_len); wr64(d + 8, stack); }
-        else { wr32(d, (uint32_t)copy_len); wr32(d + 4, (uint32_t)stack); }
-        memcpy(d + 2 * word, copy, copy_len + 1);
-        memcpy(d + 2 * word + copy_len + 1, link, link_len + 1);
+        if (is64) {
+            wr64(d, copy_len);
+        } else {
+            wr32(d, (uint32_t)copy_len);
+            wr32(d + 4, (uint32_t)((copy_len + 11 + 15) & ~15ull));
+        }
+        memcpy(d + head, copy, copy_len + 1);
+        memcpy(d + head + copy_len + 1, link, link_len + 1);
         uint64_t t = thunk_at[r];
         for (int i = 0; i < nsites; i++) {
             if (sites[i].region != r) continue;
@@ -1404,7 +1345,7 @@ static __thread char g_go_exe[PATH_MAX];
 // an AArch64 Go program; that is for a program that asks for Android's linker (GOOS=android): it is
 // started like the dynamic ones, but it makes its own system calls, so it gets the code of the static Go
 // programs (#42). A copy that cannot be made leaves the program to start as it is.
-#if defined(__aarch64__)
+#ifdef DDNATV_HAVE_OWN_PATH
 // The link beside the copy `name` that holds the program's path, made at `link`; `real` is the copy's
 // path as the kernel gives it (the cache's folder with its links resolved)
 static int own_path_link(const char *dir, const char *name, const char *path, char *link, size_t link_size,
@@ -1433,6 +1374,8 @@ static int own_path_link(const char *dir, const char *name, const char *path, ch
 }
 #endif
 
+static int exec_directly(const char *path);
+
 static const char *prepare_static_program_ex(const char *path, int go_only, char *out, size_t size, int *starting) {
     int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return path;
@@ -1460,7 +1403,9 @@ static const char *prepare_static_program_ex(const char *path, int go_only, char
     struct ddnatv_phdr ph[64];
     uint16_t machine = 0;
     int n = read_elf_phdrs(fd, &machine, ph, 64);
-    program_cache_key(path, &st, go_only, name, sizeof(name));
+    // ld.so is told the program's path by the hook
+    int loaded = !go_only && !exec_directly(path) && !is_ld_linux(path);
+    program_cache_key(path, &st, go_only, loaded, name, sizeof(name));
     if (snprintf(out, size, "%s/%s", dir, name) >= (int)size || snprintf(none, sizeof(none), "%s.none", out) >= (int)sizeof(none)) {
         close(fd);
         return path;
@@ -1486,6 +1431,9 @@ static const char *prepare_static_program_ex(const char *path, int go_only, char
 #endif
     if (!go && !go_only && n >= 0 && (machine == EM_AARCH64 || machine == EM_ARM))
         wanted = patch_static_code(fd, -1, ph, n, &st, machine) > 0;
+#ifdef DDNATV_HAVE_OWN_PATH
+    if (!wanted && !go && loaded && n >= 0 && machine == EM_AARCH64) wanted = redirect_own_path(fd, NULL, NULL) == 1;
+#endif
     if (!wanted) {
         int kept = program_unchanged(fd, &st) && program_cache_write_source(none, path) == 0;
         program_cache_end(starting);
@@ -1514,8 +1462,8 @@ static const char *prepare_static_program_ex(const char *path, int go_only, char
             }
         }
 #endif
-        if (ok && !go) ok = patch_static_code(fd, wfd, ph, n, &st, machine) > 0;
-#if defined(__aarch64__)
+        if (ok && !go) ok = patch_static_code(fd, wfd, ph, n, &st, machine) >= 0;
+#ifdef DDNATV_HAVE_OWN_PATH
         // the link the copy's own path is read from: the program's path. -2, code its calls cannot reach:
         // the copy runs, and shows its own path
         if (ok && !go) ok = own_path_link(dir, name, path, link, sizeof(link), real, sizeof(real)) == 0 &&

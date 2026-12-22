@@ -670,9 +670,12 @@ static void compact_loader_args(int argc, char **argv) {
     free(text);
 }
 
+static int is_program_copy(const char *file, const char *program);
+
 // Overlay filesystems report a different device to stat() than in /proc/<pid>/maps; the path, as the
 // kernel resolved it, then stands in for the device.
-static int proc_maps_file(pid_t pid, dev_t dev, ino_t ino, const char *resolved) {
+// `program`: the file by the name it was started with; a copy made of it stands for it (static_programs.c).
+static int proc_maps_file(pid_t pid, dev_t dev, ino_t ino, const char *resolved, const char *program) {
     char path[64];
     snprintf(path, sizeof(path), "/proc/%d/maps", (int)pid);
     int fd = open(path, O_RDONLY | O_CLOEXEC);
@@ -697,6 +700,7 @@ static int proc_maps_file(pid_t pid, dev_t dev, ino_t ino, const char *resolved)
                 (makedev(major_nr, minor_nr) == dev || (resolved && name_at > 0 && strcmp(line + name_at, resolved) == 0))) {
                 found = 1;
             }
+            if (!found && name_at > 0 && offset == 0) found = is_program_copy(line + name_at, program);
         }
     }
     close(fd);
@@ -739,7 +743,7 @@ static ssize_t handle_proc_other_exe(const char *path, char *buf, size_t bufsiz)
     char resolved[PATH_MAX];
     if (real_exe[0] != '/' || real_fstatat(AT_FDCWD, real_exe, &st, 0) != 0) return -1;
     if (!real_realpath || !real_realpath(real_exe, resolved)) resolved[0] = '\0';
-    if (!proc_maps_file(pid, st.st_dev, st.st_ino, resolved[0] ? resolved : NULL)) return -1;
+    if (!proc_maps_file(pid, st.st_dev, st.st_ino, resolved[0] ? resolved : NULL, real_exe)) return -1;
     return copy_guest_exe(real_exe, buf, bufsiz);
 }
 

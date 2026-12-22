@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the code the native userland adds to static Go programs (gosys/gosys.c) into the C header
-# the hook includes (gosys/gosys_blob.h, not kept in the repository; build.sh makes it each time).
+# Builds the code the native userland adds to static Go programs (gosys/gosys.c) and to copies of other
+# static programs (gosys/ownpath.c) into the C header the hook includes (gosys/gosys_blob.h, not kept in the repository; build.sh makes it each time).
 #
 # The code is AArch64 whatever the machine this runs on: it is compiled freestanding with an
 # aarch64 cross compiler (gcc-aarch64-linux-gnu: the one that builds the hook; or clang with lld).
@@ -32,32 +32,37 @@ fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-"${CC[@]}" -std=gnu11 -O2 -Wall -Wextra -Werror \
-  -ffreestanding -fno-builtin -nostdlib -fPIE -fvisibility=hidden -fno-stack-protector \
-  -fno-asynchronous-unwind-tables -fno-unwind-tables -fno-tree-loop-distribute-patterns \
-  -mcmodel=tiny -mgeneral-regs-only -mno-outline-atomics -ffixed-x18 -ffixed-x28 \
-  -c "$src/gosys.c" -o "$tmp/gosys.o"
-"${LD[@]}" -T "$src/gosys.ld" -nostdlib -o "$tmp/gosys.elf" "$tmp/gosys.o"
-"${OBJCOPY[@]}" -O binary "$tmp/gosys.elf" "$tmp/gosys.bin"
+# build_blob <name> <sections it may have>
+build_blob() {
+  local name=$1 allowed=" $2 .symtab .strtab .shstrtab " s
+  "${CC[@]}" -std=gnu11 -O2 -Wall -Wextra -Werror \
+    -ffreestanding -fno-builtin -nostdlib -fPIE -fvisibility=hidden -fno-stack-protector \
+    -fno-asynchronous-unwind-tables -fno-unwind-tables -fno-tree-loop-distribute-patterns \
+    -mcmodel=tiny -mgeneral-regs-only -mno-outline-atomics -ffixed-x18 -ffixed-x28 \
+    -c "$src/$name.c" -o "$tmp/$name.o"
+  "${LD[@]}" -T "$src/$name.ld" -nostdlib -o "$tmp/$name.elf" "$tmp/$name.o"
+  "${OBJCOPY[@]}" -O binary "$tmp/$name.elf" "$tmp/$name.bin"
 
-# It must stand on its own: nothing undefined, no writable data, and nothing that depends on the
-# address it is loaded at (adrp assumes the page offset of the link address; adr does not)
-if [ -n "$("${NM[@]}" -u "$tmp/gosys.elf")" ]; then
-  echo "build-gosys.sh: gosys.c needs symbols it does not define:" >&2
-  "${NM[@]}" -u "$tmp/gosys.elf" >&2
-  exit 1
-fi
-if "${OBJDUMP[@]}" -d "$tmp/gosys.elf" | grep -q -w adrp; then
-  echo "build-gosys.sh: gosys.c uses adrp, which is not position-independent at any address" >&2
-  exit 1
-fi
-sections=$("${OBJDUMP[@]}" -h "$tmp/gosys.elf" | awk '$1 ~ /^[0-9]+$/ {print $2}' | tr '\n' ' ')
-for s in $sections; do
-  case $s in
-    .hdr|.thunks|.text|.rodata|.trailer|.symtab|.strtab|.shstrtab) ;;
-    *) echo "build-gosys.sh: unexpected section $s in gosys.elf (sections: $sections)" >&2; exit 1 ;;
-  esac
-done
+  # It must stand on its own: nothing undefined, no writable data, and nothing that depends on the
+  # address it is loaded at (adrp assumes the page offset of the link address; adr does not)
+  if [ -n "$("${NM[@]}" -u "$tmp/$name.elf")" ]; then
+    echo "build-gosys.sh: $name.c needs symbols it does not define:" >&2
+    "${NM[@]}" -u "$tmp/$name.elf" >&2
+    exit 1
+  fi
+  if "${OBJDUMP[@]}" -d "$tmp/$name.elf" | grep -q -w adrp; then
+    echo "build-gosys.sh: $name.c uses adrp, which is not position-independent at any address" >&2
+    exit 1
+  fi
+  for s in $("${OBJDUMP[@]}" -h "$tmp/$name.elf" | awk '$1 ~ /^[0-9]+$/ {print $2}'); do
+    case $allowed in
+      *" $s "*) ;;
+      *) echo "build-gosys.sh: unexpected section $s in $name.elf" >&2; exit 1 ;;
+    esac
+  done
+}
+build_blob gosys ".hdr .thunks .text .rodata .trailer"
+build_blob ownpath ".text .rodata"
 
 size=$(stat -c %s "$tmp/gosys.bin")
 entry=$("${NM[@]}" "$tmp/gosys.elf" | awk '$3 == "cxgo_entry" {print $1}')
@@ -76,6 +81,9 @@ fi
   echo "#define GOSYS_THUNKS_OFF 0x$thunks"
   echo "static const unsigned char gosys_blob[GOSYS_BLOB_SIZE] = {"
   od -An -v -tx1 "$tmp/gosys.bin" | sed -e 's/^ *//' -e 's/ /, 0x/g' -e 's/^/0x/' -e 's/$/,/'
+  echo "};"
+  echo "static const unsigned char own_path_code[] __attribute__((aligned(16))) = {"
+  od -An -v -tx1 "$tmp/ownpath.bin" | sed -e 's/^ *//' -e 's/ /, 0x/g' -e 's/^/0x/' -e 's/$/,/'
   echo "};"
 } > "$out.tmp"
 mv "$out.tmp" "$out"
