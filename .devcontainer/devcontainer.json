@@ -22,6 +22,8 @@
     // No container socket, no --privileged.
     "--cap-add=SYS_ADMIN",
     "--security-opt=seccomp=unconfined",
+    // Hardware virtualization, for the Android emulator. The host must have it.
+    "--device=/dev/kvm",
   ],
 
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/droiddeck,type=bind",
