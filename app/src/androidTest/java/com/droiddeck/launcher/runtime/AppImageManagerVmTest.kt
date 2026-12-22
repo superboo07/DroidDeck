@@ -37,7 +37,7 @@ class AppImageManagerVmTest {
         val work = File(dir, ".import-1")
         File(work, "app").mkdirs()
         File(work, AppImageManager.IMAGE).writeText("one")
-        File(work, "image.state").writeText(guestStat(File(work, AppImageManager.IMAGE)))
+        File(work, "app/.droiddeck-image").writeText(guestStat(File(work, AppImageManager.IMAGE)))
         assertTrue(AppImageManager.putInPlace(work, dir))
         assertNull(AppImageManager.replacedImage(dir))
         val image = File(dir, AppImageManager.IMAGE)
@@ -46,7 +46,7 @@ class AppImageManagerVmTest {
         assertEquals(image, AppImageManager.replacedImage(dir))
         // not before the guest unpacked it
         assertFalse(AppImageManager.adoptImage(dir, instance, mapOf("version" to "2")) { true })
-        File(dir, "image.state").writeText(guestStat(image) + "\n")
+        File(dir, "app/.droiddeck-image").writeText(guestStat(image) + "\n")
         assertFalse(AppImageManager.adoptImage(dir, "another", mapOf("version" to "2")) { true })
         assertTrue(AppImageManager.adoptImage(dir, instance, mapOf("version" to "2")) { it.readBytes().decodeToString() == "version two" })
         assertEquals("2", File(dir, "version").readText().trim())
