@@ -127,6 +127,17 @@ object NativeGuest {
     /** DDNATV_PHONE_BRIDGE of the running session's chosen phone folders, if it has any. */
     @Volatile var phoneBridge: String? = null
 
+    /** [phoneBridge] for a program with only [binds] (host path to guest path): the chosen folders among them, or null. */
+    fun phoneBridgeFor(binds: List<Pair<String, String>>): String? {
+        val bridge = phoneBridge ?: return null
+        val base = bridge.split('|').getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return null
+        val bases = setOf(base, runCatching { File(base).canonicalPath }.getOrDefault(base)).map { "$it/" }
+        val mounted = binds.mapNotNull { (host, guest) -> bases.firstOrNull { host.startsWith(it) }?.let { host.removePrefix(it) to guest } }
+        if (mounted.isEmpty()) return null
+        return bridge.substringBefore('|') + "|" + base +
+            mounted.filter { (tree, _) -> '/' !in tree }.joinToString("") { (tree, guest) -> "|$guest=$tree" }
+    }
+
     /** The environment of the session process: the hook's root, the mounts proot used to make, the preload list. */
     fun sessionEnvironment(
         root: File, binds: List<String>, program: String, hostname: String? = null, lseEmu: String? = null,
