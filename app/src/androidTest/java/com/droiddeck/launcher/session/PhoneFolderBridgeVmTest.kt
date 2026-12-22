@@ -327,6 +327,22 @@ class PhoneFolderBridgeVmTest {
         assertEquals("another", shell("cat $PHONE/save.dat"))
     }
 
+    @Test fun aHalfCopiedRescueIsRemovedThoughAnotherEntryCannotBeFinished() {
+        bridge!!.close()
+        val staged = ".dd-rename-" + java.util.UUID.randomUUID()
+        shell("printf par > $PHONE/$staged; printf whole > $PHONE/save.dat")
+        val key = tree.name
+        fun line(kind: String, name: String, parent: String) =
+            listOf(key, kind, name, parent, parent, "save.dat", "save.dat").joinToString("\t") + "\n"
+        val unreachable = line("REPLACED", ".dd-rename-gone", "no such folder")
+        File(context.filesDir, "phonefolders.journal").writeText(unreachable + line("RESCUING", staged, ""))
+        start()
+        waitFor("the part's end") { staged !in onPhone() }
+        assertEquals(setOf("save.dat"), onPhone())
+        assertEquals("whole", shell("cat $PHONE/save.dat"))
+        assertEquals(unreachable, File(context.filesDir, "phonefolders.journal").readText())
+    }
+
     private companion object {
         const val NAME = "DroidDeckTest"
         const val PATH = "/storage/emulated/0/$NAME"
