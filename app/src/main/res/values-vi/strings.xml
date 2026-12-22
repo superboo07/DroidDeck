@@ -5133,6 +5133,13 @@
     <string name="npu_reset_title">Đặt lại bộ phóng to của %1$s?</string>
     <string name="npu_reset_body">Bộ phóng to của game này sẽ bị tắt.</string>
     <string name="npu_recheck">Kiểm tra lại NPU</string>
+    <string name="phone_folder_channel">Thư mục đã chọn</string>
+    <string name="phone_folder_saved_as_title">Đã lưu tệp với tên khác</string>
+    <string name="phone_folder_saved_as">%1$s, do một chương trình tạo trong %2$s, đã được lưu thành %3$s vì tên đó đã có.</string>
+    <string name="phone_folder_kept_title">Đã giữ tệp trong Linux</string>
+    <string name="phone_folder_kept">Không thể lưu %1$s, do một chương trình tạo trong %2$s, vào đó. Tệp nằm ở %3$s.</string>
+    <string name="phone_folder_limit_title">Không dùng được thư mục điện thoại</string>
+    <string name="phone_folder_limit_body">%1$s không thể mở hoặc lưu tệp trong các thư mục điện thoại được gắn trong Linux. Chương trình chỉ thấy tên của chúng.</string>
     <string name="apps_add_to_steam">Thêm vào Steam</string>
     <string name="apps_remove_from_steam">Gỡ khỏi Steam</string>
     <string name="apps_steam_pairing_required">Ghép nối Gỡ lỗi không dây trong Cài đặt DroidDeck → Hiệu năng → Bộ nhớ, rồi khởi động lại Steam.</string>
@@ -5197,6 +5204,7 @@
     <string name="storage_access_turn_off">Tắt trong Android</string>
     <string name="storage_access_needs_all">Cần quyền truy cập mọi tệp</string>
     <string name="storage_access_needs_all_hint">Android chưa cấp cho DroidDeck quyền truy cập mọi tệp.</string>
+    <string name="storage_access_folders_proot_hint">Với PRoot, các thư mục đã chọn chỉ mở được khi quyền truy cập mọi tệp đang bật.</string>
     <string name="storage_access_allow">Cho phép trong Android</string>
     <string name="storage_access_android">Quyền truy cập mọi tệp của Android</string>
     <string name="storage_access_android_on">Bật</string>

@@ -5164,6 +5164,13 @@
     <string name="npu_reset_title">Opschaler van %1$s resetten?</string>
     <string name="npu_reset_body">De opschaler voor deze game wordt uitgeschakeld.</string>
     <string name="npu_recheck">NPU opnieuw controleren</string>
+    <string name="phone_folder_channel">Gekozen mappen</string>
+    <string name="phone_folder_saved_as_title">Bestand onder een andere naam opgeslagen</string>
+    <string name="phone_folder_saved_as">%1$s, door een programma gemaakt in %2$s, is opgeslagen als %3$s omdat die naam al bestond.</string>
+    <string name="phone_folder_kept_title">Bestand bewaard in Linux</string>
+    <string name="phone_folder_kept">%1$s, door een programma gemaakt in %2$s, kon daar niet worden opgeslagen. Het staat in %3$s.</string>
+    <string name="phone_folder_limit_title">Telefoonmappen niet beschikbaar</string>
+    <string name="phone_folder_limit_body">%1$s kan geen bestanden openen of opslaan in de telefoonmappen die in Linux zijn gekoppeld. Het ziet alleen hun namen.</string>
     <string name="apps_add_to_steam">Toevoegen aan Steam</string>
     <string name="apps_remove_from_steam">Verwijderen uit Steam</string>
     <string name="apps_steam_pairing_required">Koppel Draadloos debuggen in de DroidDeck-instellingen → Prestaties → Geheugen en start Steam daarna opnieuw op.</string>
@@ -5230,6 +5237,7 @@
     <string name="storage_access_turn_off">Uitzetten in Android</string>
     <string name="storage_access_needs_all">Heeft toegang tot alle bestanden nodig</string>
     <string name="storage_access_needs_all_hint">Android heeft DroidDeck geen toegang tot alle bestanden gegeven.</string>
+    <string name="storage_access_folders_proot_hint">Met PRoot gaan gekozen mappen alleen open zolang toegang tot alle bestanden aanstaat.</string>
     <string name="storage_access_allow">Toestaan in Android</string>
     <string name="storage_access_android">Toegang tot alle bestanden van Android</string>
     <string name="storage_access_android_on">Aan</string>

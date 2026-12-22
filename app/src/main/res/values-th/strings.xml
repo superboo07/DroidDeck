@@ -5133,6 +5133,13 @@
     <string name="npu_reset_title">รีเซ็ตตัวขยายภาพของ %1$s?</string>
     <string name="npu_reset_body">ตัวขยายภาพของเกมนี้จะถูกปิด</string>
     <string name="npu_recheck">ตรวจสอบ NPU อีกครั้ง</string>
+    <string name="phone_folder_channel">โฟลเดอร์ที่เลือก</string>
+    <string name="phone_folder_saved_as_title">บันทึกไฟล์ด้วยชื่ออื่น</string>
+    <string name="phone_folder_saved_as">%1$s ที่โปรแกรมสร้างใน %2$s ถูกบันทึกเป็น %3$s เพราะมีชื่อนั้นอยู่แล้ว</string>
+    <string name="phone_folder_kept_title">เก็บไฟล์ไว้ใน Linux</string>
+    <string name="phone_folder_kept">%1$s ที่โปรแกรมสร้างใน %2$s ไม่สามารถบันทึกที่นั่นได้ ไฟล์อยู่ใน %3$s</string>
+    <string name="phone_folder_limit_title">ใช้โฟลเดอร์ในโทรศัพท์ไม่ได้</string>
+    <string name="phone_folder_limit_body">%1$s เปิดหรือบันทึกไฟล์ในโฟลเดอร์ของโทรศัพท์ที่เมานต์ไว้ใน Linux ไม่ได้ เห็นได้เพียงชื่อเท่านั้น</string>
     <string name="apps_add_to_steam">เพิ่มลง Steam</string>
     <string name="apps_remove_from_steam">นำออกจาก Steam</string>
     <string name="apps_steam_pairing_required">จับคู่การดีบักไร้สายในการตั้งค่า DroidDeck → ประสิทธิภาพ → หน่วยความจำ แล้วเริ่ม Steam ใหม่</string>
@@ -5197,6 +5204,7 @@
     <string name="storage_access_turn_off">ปิดใน Android</string>
     <string name="storage_access_needs_all">ต้องมีสิทธิ์เข้าถึงไฟล์ทั้งหมด</string>
     <string name="storage_access_needs_all_hint">Android ยังไม่ได้ให้สิทธิ์ DroidDeck เข้าถึงไฟล์ทั้งหมด</string>
+    <string name="storage_access_folders_proot_hint">เมื่อใช้ PRoot โฟลเดอร์ที่เลือกจะเปิดได้เฉพาะเมื่อการเข้าถึงไฟล์ทั้งหมดเปิดอยู่</string>
     <string name="storage_access_allow">อนุญาตใน Android</string>
     <string name="storage_access_android">การเข้าถึงไฟล์ทั้งหมดของ Android</string>
     <string name="storage_access_android_on">เปิด</string>

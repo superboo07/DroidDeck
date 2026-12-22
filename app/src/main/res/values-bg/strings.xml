@@ -5164,6 +5164,13 @@
     <string name="npu_reset_title">Нулиране на мащабирането на %1$s?</string>
     <string name="npu_reset_body">Мащабирането за тази игра ще бъде изключено.</string>
     <string name="npu_recheck">Провери NPU отново</string>
+    <string name="phone_folder_channel">Избрани папки</string>
+    <string name="phone_folder_saved_as_title">Файлът е запазен с друго име</string>
+    <string name="phone_folder_saved_as">%1$s, създаден от програма в %2$s, е запазен като %3$s, защото това име е заето.</string>
+    <string name="phone_folder_kept_title">Файлът е запазен в Linux</string>
+    <string name="phone_folder_kept">%1$s, създаден от програма в %2$s, не можа да се запази там. Той е в %3$s.</string>
+    <string name="phone_folder_limit_title">Папките на телефона не са достъпни</string>
+    <string name="phone_folder_limit_body">%1$s не може да отваря или записва файлове в папките на телефона, монтирани в Linux. Вижда само имената им.</string>
     <string name="apps_add_to_steam">Добавяне в Steam</string>
     <string name="apps_remove_from_steam">Премахване от Steam</string>
     <string name="apps_steam_pairing_required">Свържете безжичното отстраняване на грешки в Настройки на DroidDeck → Производителност → Памет, след което рестартирайте Steam.</string>
@@ -5230,6 +5237,7 @@
     <string name="storage_access_turn_off">Изключване в Android</string>
     <string name="storage_access_needs_all">Нужен е достъп до всички файлове</string>
     <string name="storage_access_needs_all_hint">Android не е дал на DroidDeck достъп до всички файлове.</string>
+    <string name="storage_access_folders_proot_hint">С PRoot избраните папки се отварят само докато достъпът до всички файлове е включен.</string>
     <string name="storage_access_allow">Разрешаване в Android</string>
     <string name="storage_access_android">Достъп до всички файлове в Android</string>
     <string name="storage_access_android_on">Включен</string>

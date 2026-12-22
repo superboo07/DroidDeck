@@ -253,18 +253,23 @@ private fun SharedStorageGroup(sessionRunning: Boolean) {
                     SecondaryButton(stringResource(R.string.storage_phone_folder_add), compact = true, modifier = Modifier.testTag("setting-phone-folder-add")) { pickTree.launch(null) }
                 }
             }
-            // The chosen folders' own paths are mounted, which Android opens only with All files access
-            val notEnforced = mode != SessionPrefs.STORAGE_ALL && allFiles && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
-            val needsOff = notEnforced && mode == SessionPrefs.STORAGE_NONE
-            val needsOn = mode != SessionPrefs.STORAGE_NONE && !allFiles
-            if (notEnforced || needsOn) {
+            // PRoot mounts the chosen folders' own paths, which Android opens only with All files access
+            val native = remember { com.droiddeck.launcher.runtime.NativeGuest.nextSession(ctx) }
+            val prootFolders = mode == SessionPrefs.STORAGE_FOLDERS && !native
+            val needsOff = mode != SessionPrefs.STORAGE_ALL && !prootFolders && allFiles && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
+            val needsOn = (mode == SessionPrefs.STORAGE_ALL || prootFolders) && !allFiles
+            if (needsOff || needsOn || prootFolders) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth().background(pal.warning.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
                         .border(1.dp, pal.warning.copy(alpha = 0.5f), RoundedCornerShape(10.dp)).padding(14.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(if (notEnforced) R.string.storage_access_not_enforced else R.string.storage_access_needs_all),
+                        Text(stringResource(if (needsOff) R.string.storage_access_not_enforced else R.string.storage_access_needs_all),
                             fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface)
-                        Text(stringResource(if (notEnforced) R.string.storage_access_not_enforced_hint else R.string.storage_access_needs_all_hint), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(when {
+                            needsOff -> R.string.storage_access_not_enforced_hint
+                            prootFolders -> R.string.storage_access_folders_proot_hint
+                            else -> R.string.storage_access_needs_all_hint
+                        }), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (needsOff || needsOn) {
                         SecondaryButton(stringResource(if (needsOff) R.string.storage_access_turn_off else R.string.storage_access_allow), compact = true,
@@ -275,7 +280,7 @@ private fun SharedStorageGroup(sessionRunning: Boolean) {
             Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.storage_access_android), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                 Text(stringResource(if (allFiles) R.string.storage_access_android_on else R.string.storage_access_android_off),
-                    fontSize = 14.sp, color = if (notEnforced) pal.warning else MaterialTheme.colorScheme.onSurfaceVariant)
+                    fontSize = 14.sp, color = if (allFiles && mode != SessionPrefs.STORAGE_ALL && !prootFolders) pal.warning else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(stringResource(R.string.storage_access_footer), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

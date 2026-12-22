@@ -85,6 +85,9 @@ static int open_in_repaired_dir(int dirfd, const char *path, int flags, mode_t m
 static int refused_in_repaired_dir(int dirfd, const char *name) {
     if (errno != EACCES) return 0;
     int saved = errno;
+    // A chosen phone folder's shadow tree refuses on purpose: what it refuses is done by the app
+    char phone_buf[PATH_MAX];
+    if (g_phone_base_len && phone_in(phone_host_at(dirfd, name, phone_buf, sizeof(phone_buf)))) return 0;
     int fixed = give_dir_owner_rights(dirfd, name);
     if (!fixed) errno = saved;
     return fixed;
@@ -374,6 +377,10 @@ int open(const char *pathname, int flags, ...) {
     char buf[PATH_MAX];
     const char *target = proc_root_host(pathname, buf, sizeof(buf), !(flags & O_NOFOLLOW), !(flags & O_NOFOLLOW));
     if (!target) target = ((flags & O_NOFOLLOW) ? rewrite_real_path : rewrite_real_path_follow)(pathname, buf, sizeof(buf));
+    if (phone_open_first(AT_FDCWD, target, flags)) {
+        int bridged = phone_open(AT_FDCWD, target, flags, EACCES);
+        if (bridged != -2) return bridged;
+    }
     if (open_needs_mode(flags)) {
         va_list args;
         va_start(args, flags);
@@ -383,10 +390,12 @@ int open(const char *pathname, int flags, ...) {
         if (fd < 0 && (flags & O_CREAT) && refused_in_repaired_dir(AT_FDCWD, target)) {
             fd = open_in_repaired_dir(AT_FDCWD, target, flags, mode);
         }
+        if (fd < 0) { int bridged = phone_open(AT_FDCWD, target, flags, errno); if (bridged != -2) fd = bridged; }
         forget_proc_root_fd(fd);
         return fd;
     }
     int fd = open_or_reopen_memfd(orig_open(target, flags), pathname, flags);
+    if (fd < 0) { int bridged = phone_open(AT_FDCWD, target, flags, errno); if (bridged != -2) return bridged; }
     remember_proc_root_fd(fd, pathname);
     return fd;
 }
@@ -415,6 +424,11 @@ int openat(int dirfd, const char *pathname, int flags, ...) {
     char buf[PATH_MAX];
     const char *target = proc_root_host(pathname, buf, sizeof(buf), !(flags & O_NOFOLLOW), !(flags & O_NOFOLLOW));
     if (!target) target = (pathname && pathname[0] == '/') ? ((flags & O_NOFOLLOW) ? rewrite_real_path : rewrite_real_path_follow)(pathname, buf, sizeof(buf)) : pathname;
+    if (target && target[0] != '/' && g_phone_base_len) phone_prepare_at(dirfd, target);
+    if (phone_open_first(dirfd, target, flags)) {
+        int bridged = phone_open(dirfd, target, flags, EACCES);
+        if (bridged != -2) return bridged;
+    }
     if (open_needs_mode(flags)) {
         va_list args;
         va_start(args, flags);
@@ -424,10 +438,12 @@ int openat(int dirfd, const char *pathname, int flags, ...) {
         if (fd < 0 && (flags & O_CREAT) && refused_in_repaired_dir(dirfd, target)) {
             fd = open_in_repaired_dir(dirfd, target, flags, mode);
         }
+        if (fd < 0) { int bridged = phone_open(dirfd, target, flags, errno); if (bridged != -2) fd = bridged; }
         forget_proc_root_fd(fd);
         return fd;
     }
     int fd = open_or_reopen_memfd(orig_openat(dirfd, target, flags), (pathname && pathname[0] == '/') ? pathname : NULL, flags);
+    if (fd < 0) { int bridged = phone_open(dirfd, target, flags, errno); if (bridged != -2) return bridged; }
     remember_proc_root_fd(fd, pathname);
     return fd;
 }
@@ -449,6 +465,26 @@ int __openat_2(int dirfd, const char *pathname, int flags) {
 // openat2/open_how local definition: avoids depending on <linux/openat2.h>,
 // which old NDK/cross headers may lack. Layout matches UAPI ver0
 // (flags, mode, resolve = 3 x __u64); extra fields are never read here.
+// the kernel's VALID_OPEN_FLAGS
+#define DDNATV_OPENAT2_FLAGS (O_ACCMODE | O_CREAT | O_EXCL | O_NOCTTY | O_TRUNC | O_APPEND | O_NONBLOCK | O_DSYNC | O_SYNC | \
+                              FASYNC | O_DIRECT | O_LARGEFILE | O_DIRECTORY | O_NOFOLLOW | O_NOATIME | O_CLOEXEC | O_PATH | O_TMPFILE)
+
+// The flag and mode rules of the kernel's build_open_flags for openat2; 0 or EINVAL
+static int openat2_how_valid(uint64_t flags, uint64_t mode) {
+    if (flags & ~(uint64_t)DDNATV_OPENAT2_FLAGS) return EINVAL;
+    if (mode & ~07777ull) return EINVAL;
+    if (mode && !(flags & O_CREAT) && (flags & O_TMPFILE) != O_TMPFILE) return EINVAL;
+    if ((flags & (O_CREAT | O_DIRECTORY)) == (O_CREAT | O_DIRECTORY)) return EINVAL;
+    if ((flags & O_TMPFILE) == O_TMPFILE) {
+        if (!(flags & (O_WRONLY | O_RDWR))) return EINVAL;
+    } else if (flags & (O_TMPFILE & ~O_DIRECTORY)) {
+        return EINVAL;
+    } else if ((flags & O_PATH) && (flags & ~(uint64_t)(O_DIRECTORY | O_NOFOLLOW | O_PATH | O_CLOEXEC))) {
+        return EINVAL;
+    }
+    return 0;
+}
+
 struct ddnatv_open_how {
     uint64_t flags;
     uint64_t mode;
@@ -516,6 +552,28 @@ int openat2(int dirfd, const char *pathname, struct ddnatv_open_how *how, size_t
     }
     char buf[PATH_MAX];
     const char *target = (pathname[0] == '/') ? rewrite_path(pathname, buf, sizeof(buf)) : pathname;
+    if (how && phone_target_at(dirfd, target)) {
+        // what the kernel's openat2 refuses before any lookup: a short struct and flags open() does not know
+        if (usize < sizeof(struct ddnatv_open_how) || openat2_how_valid(how->flags, how->mode)) {
+            errno = EINVAL;
+            return -1;
+        }
+        // a field this kernel would not know, as it answers
+        for (size_t i = sizeof(struct ddnatv_open_how); i < usize; i++) {
+            if (((const unsigned char *)how)[i]) {
+                errno = E2BIG;
+                return -1;
+            }
+        }
+        // the app opens a chosen folder's files by name, where no resolve restriction can be kept: the caller walks the path itself
+        if (how->resolve) {
+            errno = ENOSYS;
+            return -1;
+        }
+        int phone_flags = (int)(how->flags & 0xffffffffu);
+        if (open_needs_mode(phone_flags)) return openat(dirfd, target, phone_flags, (mode_t)(how->mode & 07777u));
+        return openat(dirfd, target, phone_flags);
+    }
     if (orig_openat2) {
         int ret = orig_openat2(dirfd, target, how, usize);
         if (ret >= 0 || errno != ENOSYS) return openat2_or_reopen_memfd(ret, pathname, how);
@@ -595,7 +653,20 @@ FILE *fopen(const char *pathname, const char *mode) {
     }
     char buf[PATH_MAX];
     const char *target = rewrite_real_path_follow(pathname, buf, sizeof(buf));
-    return orig_fopen(target, mode);
+    int flags = mode ? phone_fopen_flags(mode) : -1;
+    int routed = flags >= 0 && phone_open_first(AT_FDCWD, target, flags);
+    FILE *f = routed ? NULL : orig_fopen(target, mode);
+    if (f) flags = -1;
+    if (flags >= 0) {
+        int fd = phone_open(AT_FDCWD, target, flags, routed ? EACCES : errno);
+        if (fd >= 0) {
+            f = fdopen(fd, mode);
+            if (!f) { int e = errno; close(fd); errno = e; }
+        } else if (fd == -1) {
+            return NULL;
+        }
+    }
+    return f;
 }
 
 // Hook freopen
@@ -603,7 +674,65 @@ FILE *freopen(const char *pathname, const char *mode, FILE *stream) {
     static FILE *(*orig_freopen)(const char *, const char *, FILE *) = NULL;
     if (!orig_freopen) orig_freopen = (FILE *(*)(const char *, const char *, FILE *))dlsym(RTLD_NEXT, "freopen");
     char buf[PATH_MAX];
-    const char *target = rewrite_path_follow(pathname, buf, sizeof(buf));
+    const char *target = pathname ? rewrite_path_follow(pathname, buf, sizeof(buf)) : NULL;
+    int flags = target && mode && stream ? phone_fopen_flags(mode) : -1;
+    if (flags >= 0 && phone_target_at(AT_FDCWD, target)) {
+        // what the stream still holds goes to its old file first, as freopen() closes it before opening:
+        // after a truncating open of the same file it would land in the new contents
+        // no other thread writes until the stream has its new file: that would be lost
+        flockfile(stream);
+        fflush(stream);
+        int routed = phone_open_first(AT_FDCWD, target, flags);
+        int fd = routed ? -1 : open(target, flags, 0666);
+        if (fd < 0) fd = phone_open(AT_FDCWD, target, flags, routed ? EACCES : errno);
+        if (fd < 0) {
+            if (fd == -2) errno = EACCES;
+            funlockfile(stream);
+            fclose(stream);
+            return NULL;
+        }
+        // libc's own freopen() makes the stream new (its access, orientation and buffer); its file is then the app's
+        char fresh[64];
+        size_t n = 0;
+        int options = 1;
+        for (const char *m = mode; *m && n < sizeof(fresh) - 1; m++) {
+            if (*m == ',') options = 0;
+            if (!(options && *m == 'x')) fresh[n++] = *m;  // the null device is there already
+        }
+        fresh[n] = '\0';
+        // under another descriptor: what is written to the stream's own meanwhile goes to its old file, not the null device
+        int number = stream->_fileno, e = 0;
+        int spare = number >= 0 ? open("/dev/null", O_RDWR | O_CLOEXEC) : -1;
+        FILE *made = NULL;
+        if (number >= 0 && spare < 0) e = errno;
+        else {
+            if (number >= 0) stream->_fileno = spare;
+            made = orig_freopen("/dev/null", fresh, stream);
+            if (!made) e = errno;
+        }
+        if (made) {
+            int opened = made->_fileno;
+            if (dup3(fd, number >= 0 ? number : opened, (flags & O_CLOEXEC) ? O_CLOEXEC : 0) < 0) e = errno;
+            else if (number >= 0) {
+                made->_fileno = number;
+                close(opened);
+            }
+        }
+        close(fd);
+        if (!e) fseeko(made, 0, (flags & O_APPEND) ? SEEK_END : SEEK_SET);
+        // libc has freed a stream that its freopen() failed for, except its own three
+        if (made || (number >= 0 && spare < 0) || stream == stdin || stream == stdout || stream == stderr) funlockfile(stream);
+        if (e) {
+            if (made) {
+                fclose(made);
+                if (number >= 0) close(number);
+            } else if (spare < 0) fclose(stream);
+            else close(number);
+            errno = e;
+            return NULL;
+        }
+        return made;
+    }
     return orig_freopen(target, mode, stream);
 }
 
@@ -622,6 +751,8 @@ int mkstemp(char *template) {
 
     char buf[PATH_MAX];
     const char *target = rewrite_path(template, buf, sizeof(buf));
+    int phone = phone_mktemp(template, target, 0, 0, 0);
+    if (phone != -2) return phone;
     if (target == template) {
         return orig_mkstemp ? orig_mkstemp(template) : -1;
     }
@@ -649,6 +780,8 @@ int mkostemp(char *template, int flags) {
 
     char buf[PATH_MAX];
     const char *target = rewrite_path(template, buf, sizeof(buf));
+    int phone = phone_mktemp(template, target, 0, flags, 0);
+    if (phone != -2) return phone;
     if (target == template) {
         return orig_mkostemp ? orig_mkostemp(template, flags) : -1;
     }
@@ -676,6 +809,8 @@ int mkstemps(char *template, int suffixlen) {
 
     char buf[PATH_MAX];
     const char *target = rewrite_path(template, buf, sizeof(buf));
+    int phone = phone_mktemp(template, target, suffixlen, 0, 0);
+    if (phone != -2) return phone;
     if (target == template) {
         return orig_mkstemps ? orig_mkstemps(template, suffixlen) : -1;
     }
@@ -703,6 +838,8 @@ int mkostemps(char *template, int suffixlen, int flags) {
 
     char buf[PATH_MAX];
     const char *target = rewrite_path(template, buf, sizeof(buf));
+    int phone = phone_mktemp(template, target, suffixlen, flags, 0);
+    if (phone != -2) return phone;
     if (target == template) {
         return orig_mkostemps ? orig_mkostemps(template, suffixlen, flags) : -1;
     }
@@ -730,6 +867,8 @@ char *mkdtemp(char *template) {
 
     char buf[PATH_MAX];
     const char *target = rewrite_path(template, buf, sizeof(buf));
+    int phone = phone_mktemp(template, target, 0, 0, 1);
+    if (phone != -2) return phone == 0 ? template : NULL;
     if (target == template) {
         return orig_mkdtemp ? orig_mkdtemp(template) : NULL;
     }
@@ -779,6 +918,13 @@ FILE *tmpfile64(void) {
 }
 #endif
 
+// With _FILE_OFFSET_BITS=64 (the 32-bit ARM build) the headers export readdir as readdir64
+#ifdef __USE_FILE_OFFSET64
+#define READDIR_NAME "readdir64"
+#else
+#define READDIR_NAME "readdir"
+#endif
+
 // Hook opendir
 DIR *opendir(const char *name) {
     static DIR *(*orig_opendir)(const char *) = NULL;
@@ -786,6 +932,58 @@ DIR *opendir(const char *name) {
     char buf[PATH_MAX];
     const char *target = rewrite_path_follow(name, buf, sizeof(buf));
     return orig_opendir(target);
+}
+
+// The entries of a chosen folder's shadow tree have the numbers stat gives them (phone_shown_ino).
+// `fd` is the directory's, looked at only for an entry whose number is in the table.
+static uint64_t phone_entry_ino(int fd, uint64_t ino) {
+    int saved = errno;
+    struct stat st;
+    uint64_t shown = g_phone_base_len ? (uint64_t)phone_shown_ino(g_phone_dev, (ino_t)ino) : ino;
+    if (shown != ino && (call_orig_syscall(SYS_fstat, (unsigned long)fd, (unsigned long)&st, 0, 0, 0, 0) != 0 || st.st_dev != g_phone_dev)) shown = ino;
+    errno = saved;
+    return shown;
+}
+
+// `n` bytes of struct linux_dirent64: d_ino (8), d_off (8), d_reclen (2)
+static void phone_entries(int fd, char *entries, long n) {
+    for (long at = 0; at + 18 < n;) {
+        uint64_t ino;
+        uint16_t length;
+        memcpy(&ino, entries + at, sizeof(ino));
+        memcpy(&length, entries + at + 16, sizeof(length));
+        uint64_t shown = phone_entry_ino(fd, ino);
+        if (shown != ino) memcpy(entries + at, &shown, sizeof(shown));
+        if (!length) break;
+        at += length;
+    }
+}
+
+// Hook readdir and readdir_r
+struct dirent *readdir(DIR *dir) {
+    static struct dirent *(*orig_readdir)(DIR *) = NULL;
+    if (!orig_readdir) orig_readdir = (struct dirent *(*)(DIR *))dlsym(RTLD_NEXT, READDIR_NAME);
+    struct dirent *entry = orig_readdir(dir);
+    if (entry) entry->d_ino = (ino_t)phone_entry_ino(dirfd(dir), entry->d_ino);
+    return entry;
+}
+
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+int readdir_r(DIR *dir, struct dirent *entry, struct dirent **result) {
+    static int (*orig_readdir_r)(DIR *, struct dirent *, struct dirent **) = NULL;
+    if (!orig_readdir_r) orig_readdir_r = (int (*)(DIR *, struct dirent *, struct dirent **))dlsym(RTLD_NEXT, READDIR_NAME "_r");
+    int r = orig_readdir_r(dir, entry, result);
+    if (r == 0 && *result) entry->d_ino = (ino_t)phone_entry_ino(dirfd(dir), entry->d_ino);
+    return r;
+}
+#pragma GCC diagnostic pop
+
+// Hook getdents64
+ssize_t getdents64(int fd, void *buffer, size_t length) {
+    long n = call_orig_syscall(SYS_getdents64, (unsigned long)fd, (unsigned long)buffer, length, 0, 0, 0);
+    if (n > 0) phone_entries(fd, buffer, n);
+    return n;
 }
 
 // Hook stat
@@ -847,6 +1045,7 @@ int fstatat(int dirfd, const char *pathname, struct stat *statbuf, int flags) {
     DDNATV_AT_LOOKUP(dirfd, pathname, 1);
     char buf[PATH_MAX];
     const char *target = (pathname && pathname[0] == '/') ? ((flags & AT_SYMLINK_NOFOLLOW) ? rewrite_path : rewrite_path_follow)(pathname, buf, sizeof(buf)) : pathname;
+    if (target && target[0] != '/' && g_phone_base_len) phone_prepare_at(dirfd, target);
     int ret = orig_fstatat ? orig_fstatat(dirfd, target, statbuf, flags) : -1;
     char alt[PATH_MAX];
     if (ret != 0 && errno == ENOENT && pathname && pathname[0] == '/') {
@@ -982,6 +1181,7 @@ int statx(int dirfd, const char *pathname, int flags, unsigned int mask, struct 
     DDNATV_AT_REMAP(dirfd, pathname);
     char buf[PATH_MAX];
     const char *target = (pathname && pathname[0] == '/') ? ((flags & AT_SYMLINK_NOFOLLOW) ? rewrite_path : rewrite_path_follow)(pathname, buf, sizeof(buf)) : pathname;
+    if (target && target[0] != '/' && g_phone_base_len) phone_prepare_at(dirfd, target);
     // what a kept mode, link or owner is found by, which a kernel may leave out when it is not asked for
     if (mask & STATX_BASIC_STATS) mask |= STATX_TYPE | STATX_MODE | STATX_NLINK | STATX_INO | STATX_SIZE | STATX_MTIME;
     int ret = orig_statx ? orig_statx(dirfd, target, flags, mask, statxbuf) : -1;
@@ -1008,6 +1208,47 @@ int statx(int dirfd, const char *pathname, int flags, unsigned int mask, struct 
     }
     int whole = ret == 0 && statxbuf && (statxbuf->stx_mask & (STATX_TYPE | STATX_INO | STATX_SIZE | STATX_MTIME)) ==
                                             (STATX_TYPE | STATX_INO | STATX_SIZE | STATX_MTIME);
+    if (ret == 0 && statxbuf && (statxbuf->stx_mask & (STATX_TYPE | STATX_INO)) == (STATX_TYPE | STATX_INO)) {
+        struct stat written = kernel;
+        written.st_blocks = (blkcnt_t)statxbuf->stx_blocks;
+        written.st_atim.tv_sec = statxbuf->stx_atime.tv_sec;
+        written.st_atim.tv_nsec = statxbuf->stx_atime.tv_nsec;
+        written.st_ctim.tv_sec = statxbuf->stx_ctime.tv_sec;
+        written.st_ctim.tv_nsec = statxbuf->stx_ctime.tv_nsec;
+        int e = phone_present_written(&written, dirfd, target);
+        if (e) {
+            errno = e;
+            return -1;
+        }
+        statxbuf->stx_ino = written.st_ino;
+        if (statxbuf->stx_mask & STATX_SIZE) statxbuf->stx_size = (uint64_t)written.st_size;
+        if (statxbuf->stx_mask & STATX_BLOCKS) statxbuf->stx_blocks = (uint64_t)written.st_blocks;
+        if (statxbuf->stx_mask & STATX_ATIME) {
+            statxbuf->stx_atime.tv_sec = written.st_atim.tv_sec;
+            statxbuf->stx_atime.tv_nsec = (uint32_t)written.st_atim.tv_nsec;
+        }
+        if (statxbuf->stx_mask & STATX_MTIME) {
+            statxbuf->stx_mtime.tv_sec = written.st_mtim.tv_sec;
+            statxbuf->stx_mtime.tv_nsec = (uint32_t)written.st_mtim.tv_nsec;
+        }
+        if (statxbuf->stx_mask & STATX_CTIME) {
+            statxbuf->stx_ctime.tv_sec = written.st_ctim.tv_sec;
+            statxbuf->stx_ctime.tv_nsec = (uint32_t)written.st_ctim.tv_nsec;
+        }
+    }
+    if (ret == 0 && statxbuf && (statxbuf->stx_mask & STATX_INO)) {
+        dev_t dev = makedev(statxbuf->stx_dev_major, statxbuf->stx_dev_minor);
+        ino_t ino = (ino_t)statxbuf->stx_ino;
+        phone_present_identity(&dev, &ino);
+        statxbuf->stx_dev_major = major(dev);
+        statxbuf->stx_dev_minor = minor(dev);
+        statxbuf->stx_ino = ino;
+    }
+    if (ret == 0 && statxbuf && (statxbuf->stx_mask & STATX_MODE)) {
+        mode_t m = statxbuf->stx_mode;
+        phone_present_mode(makedev(statxbuf->stx_dev_major, statxbuf->stx_dev_minor), &m, dirfd, target);
+        statxbuf->stx_mode = (uint16_t)m;
+    }
     if (ret == 0 && statxbuf && hardlinks_maybe_any()) {
         const unsigned int needed = STATX_INO | STATX_NLINK | STATX_MTIME;
         struct statx full;

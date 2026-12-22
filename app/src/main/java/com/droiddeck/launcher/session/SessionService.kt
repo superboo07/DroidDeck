@@ -959,7 +959,7 @@ class SessionService : Service() {
         if (sharedStorage == null) guest.indexOf(LinuxRuntime.SESSION_SCRIPT).takeIf { it >= 0 }?.let { guest.add(it, "DD_SHARED_STORAGE=0") }
         val nativeUserland = NativeGuest.enabled(this)
         val fastPath = ProotFastPath.enabled(this, nativeUserland)
-        val binds = sessionBinds(controllersOn, fakeInputDir, sessionDir, guest, sessionRoot, runtimeDir, sharedStorage, fastPath)
+        val binds = sessionBinds(gen, controllersOn, fakeInputDir, sessionDir, guest, sessionRoot, runtimeDir, sharedStorage, fastPath)
         activeNpu?.let { binds.add(it.layerBind) }
         synchronized(stopLock) {
             if (gen == sessionGen && SessionState.running) com.droiddeck.launcher.runtime.NativeGuest.sessionMode = nativeUserland
@@ -1090,7 +1090,10 @@ class SessionService : Service() {
         watchLaunchRequests(sessionRoot)
         watchSyncWanted(root)
         EsyncPacks.fetchInBackground(this, root)
-        val pid = SessionEvents.step("guest-launch") { HostProcess.startUncounted(line, hostEnv.asArray(), root, { status ->
+        val launch = GuestLaunch(gen)
+        val wanted = synchronized(stopLock) { (gen == sessionGen && SessionState.running).also { if (it) guestLaunch = launch } }
+        // after a Stop its folders are closed already: nothing is launched, and what was started is taken down below
+        val pid = if (!wanted) -1 else try { SessionEvents.step("guest-launch") { HostProcess.startUncounted(line, hostEnv.asArray(), root, { status ->
             if (gen != sessionGen) {
                 Log.i(TAG, "an earlier session's process ended ($status); the current one carries on")
                 return@startUncounted
@@ -1113,9 +1116,18 @@ class SessionService : Service() {
                     else stopSession(if (snapshotSaved) 0 else code, gen)
                 }
             } else stopSession(if (saved) 0 else code, gen)
-        }, null, sessionLog.takeIf { "PROOT_PROFILE=1" in hostEnv.asArray() }) }
+        }, null, sessionLog.takeIf { "PROOT_PROFILE=1" in hostEnv.asArray() }) } } catch (t: Throwable) {
+            synchronized(stopLock) { if (guestLaunch === launch) guestLaunch = null }
+            launch.folders?.close()
+            throw t
+        }
         Log.i(TAG, "session pid $pid, log ${sessionLog.path}")
-        if (gen != sessionGen || !SessionState.running) {
+        // together: a Stop from here on finds the pid, one before left the folders to this start
+        val current = synchronized(stopLock) {
+            if (guestLaunch === launch) guestLaunch = null
+            (gen == sessionGen && SessionState.running).also { if (it) sessionPid = pid }
+        }
+        if (!current) {
             Log.i(TAG, "session stopped while its guest was starting; taking it down")
             if (gen == sessionGen) {
                 launchWatcher?.stopWatching()
@@ -1130,15 +1142,16 @@ class SessionService : Service() {
             if (pid > 1) {
                 Thread({
                     teardown(pid, workerSession = workers)
+                    launch.folders?.close()
                     stopLast.forEach { runCatching { it.stop() } }
                 }, "session-teardown").start()
             } else {
                 com.droiddeck.launcher.runtime.GuestWorkers.stopGuests(workers)
+                launch.folders?.close()
                 stopLast.forEach { runCatching { it.stop() } }
             }
             return
         }
-        sessionPid = pid
         // Under the lock Stop clears it with, and only while this session still runs: a Stop since the
         // check above has cleared it already, and this would set it again for no running session.
         val uncounted = com.droiddeck.launcher.runtime.GuestWorkers.runsInWorker(pid)
@@ -1633,6 +1646,7 @@ class SessionService : Service() {
     }
 
     private fun sessionBinds(
+        gen: Int,
         controllersOn: Boolean,
         fakeInputDir: File,
         sessionDir: File,
@@ -1695,14 +1709,21 @@ class SessionService : Service() {
         if (sharedStorage != null) {
             binds.add(sharedStorage.path + ":/root/Storage")
         } else {
-            val phoneBinds = if (SessionPrefs.storageAccess(this) == SessionPrefs.STORAGE_FOLDERS) phoneFolderBinds() else emptyList()
+            val phoneBinds = if (SessionPrefs.storageAccess(this) == SessionPrefs.STORAGE_FOLDERS) phoneFolderBinds(gen) else emptyList()
             binds.addAll(phoneBinds)
+            // each guest path of a chosen folder, with the Android folder it shows (its tree's other path)
             val phoneMounts = phoneBinds.map { it.substringBeforeLast(':') to it.substringAfterLast(':') }
+            val androidOf = phoneMounts.filterNot { it.second.startsWith("/root/Storage/") }.toMap()
             for (folder in addedExeFolders) {
                 val guest = com.droiddeck.launcher.frontend.AddedGames.guestPath(this, folder) ?: continue
                 if (!guest.startsWith("/root/Storage/") || !folder.isDirectory) continue
-                // a game in a chosen folder is already there; one only under a folder's name in ~/Storage is another folder
-                if (phoneMounts.any { (host, at) -> (guest == at || guest.startsWith("$at/")) && File(host + guest.removePrefix(at)).path == folder.path }) continue
+                // a game in a chosen folder is already there, served by the folder's grant; one only under a
+                // folder's name in ~/Storage is another folder, and keeps its own mount
+                val served = phoneMounts.any { (shadow, at) ->
+                    val android = androidOf[shadow] ?: return@any false
+                    (guest == at || guest.startsWith("$at/")) && File(android + guest.removePrefix(at)).path == folder.path
+                }
+                if (served) continue
                 mountPoint(guest)
                 binds.add(folder.path + ":" + guest)
                 Log.i(TAG, "added game: $folder -> $guest (shared storage not mounted)")
@@ -1964,6 +1985,7 @@ class SessionService : Service() {
         // A thawed session frozen again takes the place of what it was thawed from; a new session gets a
         // slot of its own.
         val slot = thawed ?: SessionSnapshots.newSlot()
+        val phoneFolders = com.droiddeck.launcher.runtime.NativeGuest.phoneBridge
         val inputDir = SessionState.fakeInputDir
         // the picture taken for this save, and only for it: a save that fails leaves none behind for the next
         val frame = SessionSnapshots.pendingFrame
@@ -1998,9 +2020,9 @@ class SessionService : Service() {
                 else -> {
                     snapshotSaved = true
                     runCatching {
-                        SessionSnapshots.save(this, slot, root, spawnSession, gameId, null, inputDir, progress, frame)?.let { first ->
+                        SessionSnapshots.save(this, slot, root, spawnSession, gameId, null, inputDir, progress, frame, phoneFolders)?.let { first ->
                             if (first.final || gen != sessionGen || !SessionState.running) first
-                            else SessionSnapshots.retried(first, SessionSnapshots.save(this, slot, root, spawnSession, gameId, null, inputDir, progress, frame))
+                            else SessionSnapshots.retried(first, SessionSnapshots.save(this, slot, root, spawnSession, gameId, null, inputDir, progress, frame, phoneFolders))
                         }
                     }.getOrElse { e ->
                         Log.w(TAG, "saving the session failed", e)
@@ -2884,13 +2906,56 @@ class SessionService : Service() {
         }
     }
 
-    /** The mounts of the folders chosen for Linux: their own paths, which need All files access. */
-    private fun phoneFolderBinds(): List<String> =
-        com.droiddeck.launcher.files.PhoneFolders.list(this).filter { File(it.path).isDirectory }.flatMap { f ->
-            mountPoint(f.path)
-            mountPoint("/root/Storage/${f.name}")
-            listOf("${f.path}:${f.path}", "${f.path}:/root/Storage/${f.name}")
+    // Guarded by stopLock: a startup publishes its bridge only while its session is current, and a stop takes it.
+    private var phoneFolderBridge: PhoneFolderBridge? = null
+
+    /** A guest being started, whose pid Stop does not know yet: [folders] is what the start closes once it has ended it. */
+    private class GuestLaunch(val gen: Int) { var folders: PhoneFolderBridge? = null }
+    // guarded by stopLock
+    private var guestLaunch: GuestLaunch? = null
+
+    private fun takePhoneFolders(): PhoneFolderBridge? {
+        com.droiddeck.launcher.runtime.NativeGuest.phoneBridge = null
+        return phoneFolderBridge.also { phoneFolderBridge = null }
+    }
+
+    /**
+     * The mounts of the folders chosen for Linux. Without All files access Android denies their paths, so
+     * in the native userland each is a shadow tree served through its document grant; proot can only mount
+     * the paths, which then need All files access.
+     */
+    private fun phoneFolderBinds(gen: Int): List<String> {
+        val folders = com.droiddeck.launcher.files.PhoneFolders.list(this)
+        if (folders.isEmpty()) return emptyList()
+        val root = LinuxRuntime.rootDir(this)
+        if (!NativeGuest.enabled(this)) {
+            return folders.filter { File(it.path).isDirectory }.flatMap { f ->
+                mountPoint(f.path)
+                mountPoint("/root/Storage/${f.name}")
+                listOf("${f.path}:${f.path}", "${f.path}:/root/Storage/${f.name}")
+            }.also { if (it.isEmpty()) Log.w(TAG, "phone folders: not reachable under proot without All files access") }
         }
+        val current = { synchronized(stopLock) { gen == sessionGen && SessionState.running } }
+        // one no Stop has taken: start() waits for a stopping session to close its own
+        synchronized(stopLock) { if (gen == sessionGen && SessionState.running) takePhoneFolders() else null }?.close()
+        val (bridge, mounts) = PhoneFolderBridge.start(this, folders, restoreFrom?.phoneSocket, current) ?: return emptyList()
+        val replaced = synchronized(stopLock) {
+            if (gen != sessionGen || !SessionState.running) {
+                bridge.close()
+                return emptyList()
+            }
+            takePhoneFolders().also {
+                phoneFolderBridge = bridge
+                com.droiddeck.launcher.runtime.NativeGuest.phoneBridge = bridge.environment(mounts).substringAfter('=')
+            }
+        }
+        replaced?.close()
+        return mounts.map { m ->
+            mountPoint(m.guest)
+            Log.i(TAG, "phone folder: ${m.guest}")
+            "${m.shadow.path}:${m.guest}"
+        }
+    }
 
     private val mountPointsFile get() = File(filesDir, "storage-mount-points")
     private val mountPointsLock = Any()
@@ -2947,10 +3012,17 @@ class SessionService : Service() {
             Thread({ SessionSnapshots.purge(app, thawed.id) }, "snapshot-purge").start()
         }
         var workers = 0
+        var phoneFolders: PhoneFolderBridge? = null
         val (ended, endedArch) = synchronized(stopLock) {
             if (gen != null && gen != sessionGen) return
             // as it is when running is cleared: startup registers its workers under this lock too
             workers = guestWorkerSession
+            phoneFolders = takePhoneFolders()
+            guestLaunch?.takeIf { it.gen == sessionGen }?.let {
+                it.folders = phoneFolders
+                phoneFolders = null
+                guestLaunch = null
+            }
             cancelQueuedSteamGame()
             gameExitWatchToken++
             npuBridge?.close()
@@ -2958,7 +3030,10 @@ class SessionService : Service() {
             // also when startup stopped before the guest ran
             com.droiddeck.launcher.runtime.NativeGuest.sessionMode = null
             com.droiddeck.launcher.runtime.GuestWorkers.sessionRootUncounted = null
-            if (!SessionState.running) return
+            if (!SessionState.running) {
+                phoneFolders?.close()
+                return
+            }
             if (relaunch) SessionState.confirmRelaunchStop()
             synchronized(bridgeNoFrameLock) {
                 if (bridgeStartedAt > 0L) {
@@ -3037,6 +3112,8 @@ class SessionService : Service() {
                     if (prootPid > 1) teardown(prootPid, workerSession = workers)
                     else com.droiddeck.launcher.runtime.GuestWorkers.stopGuests(workers)
                     killGuestLeftovers(ended)
+                    // after the guest's programs: a shutdown handler may still save into a chosen folder
+                    phoneFolders?.close()
                     stopLast.forEach(::stopPart)
                     pruneSystemVulkanRuntime()
                     finishSessionStop(status, stoppedGen, collectEnded)
@@ -3046,6 +3123,7 @@ class SessionService : Service() {
                 Thread({ pruneSystemVulkanRuntime() }, "system-vulkan-prune").start()
                 Thread({
                     com.droiddeck.launcher.runtime.GuestWorkers.stopGuests(workers)
+                    phoneFolders?.close()
                     stopLast.forEach(::stopPart)  // after the guest's programs in workers (see above)
                     com.droiddeck.launcher.stores.gog.GogComet.end(stoppedSession)
                     finishSessionStop(status, stoppedGen, collectEnded)

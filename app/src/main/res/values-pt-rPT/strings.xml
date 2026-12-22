@@ -5203,6 +5203,13 @@
     <string name="npu_reset_title">Repor a ampliação de %1$s?</string>
     <string name="npu_reset_body">A ampliação deste jogo será desativada.</string>
     <string name="npu_recheck">Verificar a NPU novamente</string>
+    <string name="phone_folder_channel">Pastas escolhidas</string>
+    <string name="phone_folder_saved_as_title">Ficheiro guardado com outro nome</string>
+    <string name="phone_folder_saved_as">%1$s, criado por um programa em %2$s, foi guardado como %3$s porque esse nome já existia.</string>
+    <string name="phone_folder_kept_title">Ficheiro mantido no Linux</string>
+    <string name="phone_folder_kept">%1$s, criado por um programa em %2$s, não pôde ser guardado aí. Está em %3$s.</string>
+    <string name="phone_folder_limit_title">Pastas do telemóvel indisponíveis</string>
+    <string name="phone_folder_limit_body">%1$s não consegue abrir nem guardar ficheiros nas pastas do telemóvel montadas no Linux. Só vê os nomes.</string>
     <string name="apps_add_to_steam">Adicionar ao Steam</string>
     <string name="apps_remove_from_steam">Remover do Steam</string>
     <string name="apps_steam_pairing_required">Pareie a depuração sem fio nas Definições do DroidDeck → Desempenho → Memória e reinicie o Steam.</string>
@@ -5269,6 +5276,7 @@
     <string name="storage_access_turn_off">Desativar no Android</string>
     <string name="storage_access_needs_all">Precisa do acesso a todos os ficheiros</string>
     <string name="storage_access_needs_all_hint">O Android não deu ao DroidDeck acesso a todos os ficheiros.</string>
+    <string name="storage_access_folders_proot_hint">Com o PRoot, as pastas escolhidas só abrem enquanto o acesso a todos os ficheiros está ativado.</string>
     <string name="storage_access_allow">Permitir no Android</string>
     <string name="storage_access_android">Acesso a todos os ficheiros do Android</string>
     <string name="storage_access_android_on">Ativado</string>

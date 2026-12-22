@@ -5134,6 +5134,13 @@
     <string name="npu_reset_title">Atur ulang penskala %1$s?</string>
     <string name="npu_reset_body">Penskala untuk gim ini akan dinonaktifkan.</string>
     <string name="npu_recheck">Periksa NPU lagi</string>
+    <string name="phone_folder_channel">Folder pilihan</string>
+    <string name="phone_folder_saved_as_title">File disimpan dengan nama lain</string>
+    <string name="phone_folder_saved_as">%1$s, yang dibuat program di %2$s, disimpan sebagai %3$s karena nama itu sudah dipakai.</string>
+    <string name="phone_folder_kept_title">File disimpan di Linux</string>
+    <string name="phone_folder_kept">%1$s, yang dibuat program di %2$s, tidak dapat disimpan di sana. File ada di %3$s.</string>
+    <string name="phone_folder_limit_title">Folder ponsel tidak tersedia</string>
+    <string name="phone_folder_limit_body">%1$s tidak dapat membuka atau menyimpan file di folder ponsel yang dipasang di Linux. Program ini hanya melihat namanya.</string>
     <string name="apps_add_to_steam">Tambahkan ke Steam</string>
     <string name="apps_remove_from_steam">Hapus dari Steam</string>
     <string name="apps_steam_pairing_required">Pasangkan Debugging nirkabel di Setelan DroidDeck → Performa → Memori, lalu restart Steam.</string>
@@ -5200,6 +5207,7 @@
     <string name="storage_access_turn_off">Nonaktifkan di Android</string>
     <string name="storage_access_needs_all">Perlu akses semua file</string>
     <string name="storage_access_needs_all_hint">Android belum memberi DroidDeck akses ke semua file.</string>
+    <string name="storage_access_folders_proot_hint">Dengan PRoot, folder yang dipilih hanya bisa dibuka selama akses semua file aktif.</string>
     <string name="storage_access_allow">Izinkan di Android</string>
     <string name="storage_access_android">Akses semua file Android</string>
     <string name="storage_access_android_on">Aktif</string>

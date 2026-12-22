@@ -506,9 +506,14 @@ class NativeHookDirRightsTest(unittest.TestCase):
 
     def test_go_programs_keep_the_stack_below_them(self):
         self.folder("deep")
-        found, used = self.start_go("/deep", "deep").communicate(timeout=60)[0].split()
-        self.assertEqual(found, "true")
-        self.assertLess(int(used), 400)
+        shadow = self.root.with_name("shadow")
+        (shadow / "a").mkdir(parents=True)
+        os.chown(shadow / "a", 65534, 65534)
+        phone = "ddphone-none|%s|/media/phone=a" % shadow
+        for name, env in (("/deep", {}), ("/media/phone", {"DDNATV_PHONE_BRIDGE": phone})):
+            found, used = self.start_go(name, "deep", **env).communicate(timeout=60)[0].split()
+            self.assertEqual(found, "true", name)
+            self.assertLess(int(used), 400, name)
 
     def test_a_folder_that_has_the_bit_of_its_own_shows_it(self):
         self.folder("own").chmod(0o4755)

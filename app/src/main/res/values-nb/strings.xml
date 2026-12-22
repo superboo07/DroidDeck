@@ -5164,6 +5164,13 @@
     <string name="npu_reset_title">Nullstille oppskalereren til %1$s?</string>
     <string name="npu_reset_body">Oppskalereren for dette spillet slås av.</string>
     <string name="npu_recheck">Sjekk NPU igjen</string>
+    <string name="phone_folder_channel">Valgte mapper</string>
+    <string name="phone_folder_saved_as_title">Filen ble lagret med et annet navn</string>
+    <string name="phone_folder_saved_as">%1$s, som et program lagde i %2$s, ble lagret som %3$s fordi navnet var tatt.</string>
+    <string name="phone_folder_kept_title">Filen ble beholdt i Linux</string>
+    <string name="phone_folder_kept">%1$s, som et program lagde i %2$s, kunne ikke lagres der. Den ligger i %3$s.</string>
+    <string name="phone_folder_limit_title">Telefonmapper er ikke tilgjengelige</string>
+    <string name="phone_folder_limit_body">%1$s kan ikke åpne eller lagre filer i telefonmappene som er montert i Linux. Det ser bare navnene deres.</string>
     <string name="apps_add_to_steam">Legg til i Steam</string>
     <string name="apps_remove_from_steam">Fjern fra Steam</string>
     <string name="apps_steam_pairing_required">Par Trådløs feilsøking i DroidDeck-innstillingene → Ytelse → Minne, og start deretter Steam på nytt.</string>
@@ -5230,6 +5237,7 @@
     <string name="storage_access_turn_off">Slå av i Android</string>
     <string name="storage_access_needs_all">Krever tilgang til alle filer</string>
     <string name="storage_access_needs_all_hint">Android har ikke gitt DroidDeck tilgang til alle filer.</string>
+    <string name="storage_access_folders_proot_hint">Med PRoot kan valgte mapper bare åpnes mens tilgang til alle filer er på.</string>
     <string name="storage_access_allow">Tillat i Android</string>
     <string name="storage_access_android">Androids tilgang til alle filer</string>
     <string name="storage_access_android_on">På</string>

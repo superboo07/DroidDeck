@@ -5205,6 +5205,13 @@
     <string name="npu_reset_title">¿Restablecer el escalador de %1$s?</string>
     <string name="npu_reset_body">Se desactivará el escalador de este juego.</string>
     <string name="npu_recheck">Volver a comprobar la NPU</string>
+    <string name="phone_folder_channel">Carpetas elegidas</string>
+    <string name="phone_folder_saved_as_title">Archivo guardado con otro nombre</string>
+    <string name="phone_folder_saved_as">%1$s, creado por un programa en %2$s, se ha guardado como %3$s porque ese nombre ya existía.</string>
+    <string name="phone_folder_kept_title">Archivo conservado en Linux</string>
+    <string name="phone_folder_kept">%1$s, creado por un programa en %2$s, no se ha podido guardar allí. Está en %3$s.</string>
+    <string name="phone_folder_limit_title">Carpetas del teléfono no disponibles</string>
+    <string name="phone_folder_limit_body">%1$s no puede abrir ni guardar archivos en las carpetas del teléfono montadas en Linux. Solo ve sus nombres.</string>
     <string name="apps_add_to_steam">Añadir a Steam</string>
     <string name="apps_remove_from_steam">Quitar de Steam</string>
     <string name="apps_steam_pairing_required">Vincula la depuración inalámbrica en Ajustes de DroidDeck → Rendimiento → Memoria y luego reinicia Steam.</string>
@@ -5271,6 +5278,7 @@
     <string name="storage_access_turn_off">Desactivar en Android</string>
     <string name="storage_access_needs_all">Necesita acceso a todos los archivos</string>
     <string name="storage_access_needs_all_hint">Android no ha dado a DroidDeck acceso a todos los archivos.</string>
+    <string name="storage_access_folders_proot_hint">Con PRoot, las carpetas elegidas solo se abren mientras el acceso a todos los archivos está activado.</string>
     <string name="storage_access_allow">Permitir en Android</string>
     <string name="storage_access_android">Acceso a todos los archivos de Android</string>
     <string name="storage_access_android_on">Activado</string>

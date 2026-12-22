@@ -5164,6 +5164,13 @@
     <string name="npu_reset_title">Hochskalierung von %1$s zurücksetzen?</string>
     <string name="npu_reset_body">Die Hochskalierung für dieses Spiel wird ausgeschaltet.</string>
     <string name="npu_recheck">NPU erneut prüfen</string>
+    <string name="phone_folder_channel">Gewählte Ordner</string>
+    <string name="phone_folder_saved_as_title">Datei unter anderem Namen gespeichert</string>
+    <string name="phone_folder_saved_as">%1$s, von einem Programm in %2$s erstellt, wurde als %3$s gespeichert, weil der Name vergeben war.</string>
+    <string name="phone_folder_kept_title">Datei in Linux aufbewahrt</string>
+    <string name="phone_folder_kept">%1$s, von einem Programm in %2$s erstellt, konnte dort nicht gespeichert werden. Sie liegt in %3$s.</string>
+    <string name="phone_folder_limit_title">Telefonordner nicht verfügbar</string>
+    <string name="phone_folder_limit_body">%1$s kann in den in Linux eingebundenen Telefonordnern keine Dateien öffnen oder speichern. Es sieht nur ihre Namen.</string>
     <string name="apps_add_to_steam">Zu Steam hinzufügen</string>
     <string name="apps_remove_from_steam">Von Steam entfernen</string>
     <string name="apps_steam_pairing_required">Kopple „Debugging über WLAN“ in den DroidDeck-Einstellungen → Leistung → Arbeitsspeicher und starte Steam dann neu.</string>
@@ -5230,6 +5237,7 @@
     <string name="storage_access_turn_off">In Android ausschalten</string>
     <string name="storage_access_needs_all">Benötigt Zugriff auf alle Dateien</string>
     <string name="storage_access_needs_all_hint">Android hat DroidDeck keinen Zugriff auf alle Dateien gegeben.</string>
+    <string name="storage_access_folders_proot_hint">Mit PRoot lassen sich ausgewählte Ordner nur öffnen, solange der Zugriff auf alle Dateien an ist.</string>
     <string name="storage_access_allow">In Android erlauben</string>
     <string name="storage_access_android">Androids Zugriff auf alle Dateien</string>
     <string name="storage_access_android_on">An</string>

@@ -94,7 +94,7 @@ __attribute__((constructor(102))) static void find_translator_files(void) {
 // The file must be there, and an owner the stat() family already shows is no change. In app user
 // mode the kernel decides the rest, as for any user. As root, any other owner is kept beside the file
 // (owners.c): no app may give a file to another user, which needs CAP_CHOWN. Where none can be kept
-// (storage without attributes, FIFOs and sockets) the call succeeds and changes nothing, as package managers and
+// (Android's storage, FIFOs and sockets) the call succeeds and changes nothing, as package managers and
 // tar need of root.
 static int chown_once(int dirfd, const char *pathname, uid_t owner, gid_t group, int flags, int locked) {
     char buf[PATH_MAX];
@@ -119,6 +119,7 @@ static int chown_once(int dirfd, const char *pathname, uid_t owner, gid_t group,
     if (app_user_mode())
         return (int)call_orig_syscall(SYS_fchownat, (unsigned long)dirfd, (unsigned long)target, owner, group,
                                       (unsigned long)flags, 0);
+    if (target[0] ? phone_target_at(dirfd, target) : phone_target_node(dirfd)) return 0;
     // -2: again under the lock, as another may be changing the user or the group that this call leaves
     if (!locked) return -2;
     int keep = want_uid != base_uid || want_gid != base_gid;
@@ -187,6 +188,7 @@ int mknodat(int dirfd, const char *pathname, mode_t mode, dev_t dev) {
     if (S_ISFIFO(mode)) {
         return mkfifoat(dirfd, target, mode);
     }
+    if (phone_refuse_special(dirfd, target)) return -1;
     if (S_ISSOCK(mode)) return (int)call_orig_syscall(SYS_mknodat, (unsigned long)dirfd, (unsigned long)target, mode, dev, 0, 0);
     // a device needs CAP_MKNOD, which no app has: refused as for any user who is not root
     errno = EPERM;
@@ -206,6 +208,7 @@ int mkfifoat(int dirfd, const char *pathname, mode_t mode) {
     }
     char buf[PATH_MAX];
     const char *target = (pathname[0] == '/') ? rewrite_path(pathname, buf, sizeof(buf)) : pathname;
+    if (phone_refuse_special(dirfd, target)) return -1;
     if (orig_mkfifoat) {
         return orig_mkfifoat(dirfd, target, mode);
     }
@@ -652,6 +655,8 @@ long syscall(long number, ...) {
         return (long)link((const char *)arg1, (const char *)arg2);
     }
 #endif
+
+    if (number == SYS_getdents64) return (long)getdents64((int)arg1, (void *)arg2, (size_t)arg3);
 
     if (number == SYS_fchmod) return (long)fchmod((int)arg1, (mode_t)arg2);
     if (number == SYS_fstat || number == SYS_newfstatat) {

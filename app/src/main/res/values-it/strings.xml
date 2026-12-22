@@ -5204,6 +5204,13 @@
     <string name="npu_reset_title">Reimpostare l\'upscaler di %1$s?</string>
     <string name="npu_reset_body">L\'upscaler di questo gioco verrà disattivato.</string>
     <string name="npu_recheck">Controlla di nuovo la NPU</string>
+    <string name="phone_folder_channel">Cartelle scelte</string>
+    <string name="phone_folder_saved_as_title">File salvato con un altro nome</string>
+    <string name="phone_folder_saved_as">%1$s, creato da un programma in %2$s, è stato salvato come %3$s perché quel nome era già usato.</string>
+    <string name="phone_folder_kept_title">File conservato in Linux</string>
+    <string name="phone_folder_kept">%1$s, creato da un programma in %2$s, non è stato possibile salvarlo lì. Si trova in %3$s.</string>
+    <string name="phone_folder_limit_title">Cartelle del telefono non disponibili</string>
+    <string name="phone_folder_limit_body">%1$s non può aprire o salvare file nelle cartelle del telefono montate in Linux. Ne vede solo i nomi.</string>
     <string name="apps_add_to_steam">Aggiungi a Steam</string>
     <string name="apps_remove_from_steam">Rimuovi da Steam</string>
     <string name="apps_steam_pairing_required">Abbina il debug wireless in Impostazioni DroidDeck → Prestazioni → Memoria, poi riavvia Steam.</string>
@@ -5270,6 +5277,7 @@
     <string name="storage_access_turn_off">Disattiva in Android</string>
     <string name="storage_access_needs_all">Richiede l\'accesso a tutti i file</string>
     <string name="storage_access_needs_all_hint">Android non ha dato a DroidDeck l\'accesso a tutti i file.</string>
+    <string name="storage_access_folders_proot_hint">Con PRoot le cartelle scelte si aprono solo se l\'accesso a tutti i file è attivo.</string>
     <string name="storage_access_allow">Consenti in Android</string>
     <string name="storage_access_android">Accesso a tutti i file di Android</string>
     <string name="storage_access_android_on">Attivo</string>

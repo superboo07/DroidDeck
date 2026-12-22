@@ -5203,6 +5203,13 @@
     <string name="npu_reset_title">Réinitialiser la mise à l’échelle de %1$s ?</string>
     <string name="npu_reset_body">La mise à l’échelle de ce jeu sera désactivée.</string>
     <string name="npu_recheck">Vérifier à nouveau le NPU</string>
+    <string name="phone_folder_channel">Dossiers choisis</string>
+    <string name="phone_folder_saved_as_title">Fichier enregistré sous un autre nom</string>
+    <string name="phone_folder_saved_as">%1$s, créé par un programme dans %2$s, a été enregistré sous %3$s car ce nom était pris.</string>
+    <string name="phone_folder_kept_title">Fichier conservé dans Linux</string>
+    <string name="phone_folder_kept">%1$s, créé par un programme dans %2$s, n’a pas pu y être enregistré. Il se trouve dans %3$s.</string>
+    <string name="phone_folder_limit_title">Dossiers du téléphone indisponibles</string>
+    <string name="phone_folder_limit_body">%1$s ne peut pas ouvrir ni enregistrer de fichiers dans les dossiers du téléphone montés dans Linux. Il ne voit que leurs noms.</string>
     <string name="apps_add_to_steam">Ajouter à Steam</string>
     <string name="apps_remove_from_steam">Retirer de Steam</string>
     <string name="apps_steam_pairing_required">Appairez le débogage sans fil dans Paramètres DroidDeck → Performances → Mémoire, puis redémarrez Steam.</string>
@@ -5270,6 +5277,7 @@
     <string name="storage_access_turn_off">Désactiver dans Android</string>
     <string name="storage_access_needs_all">Nécessite l\'accès à tous les fichiers</string>
     <string name="storage_access_needs_all_hint">Android n\'a pas donné à DroidDeck l\'accès à tous les fichiers.</string>
+    <string name="storage_access_folders_proot_hint">Avec PRoot, les dossiers choisis ne s\'ouvrent que si l\'accès à tous les fichiers est activé.</string>
     <string name="storage_access_allow">Autoriser dans Android</string>
     <string name="storage_access_android">Accès à tous les fichiers d\'Android</string>
     <string name="storage_access_android_on">Activé</string>

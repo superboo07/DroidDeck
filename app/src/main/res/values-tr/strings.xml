@@ -5164,6 +5164,13 @@
     <string name="npu_reset_title">%1$s ölçekleyicisi sıfırlansın mı?</string>
     <string name="npu_reset_body">Bu oyunun ölçekleyicisi kapatılır.</string>
     <string name="npu_recheck">NPU\'yu yeniden kontrol et</string>
+    <string name="phone_folder_channel">Seçilen klasörler</string>
+    <string name="phone_folder_saved_as_title">Dosya başka bir adla kaydedildi</string>
+    <string name="phone_folder_saved_as">Bir programın %2$s içinde oluşturduğu %1$s, bu ad kullanıldığı için %3$s olarak kaydedildi.</string>
+    <string name="phone_folder_kept_title">Dosya Linux\'ta tutuldu</string>
+    <string name="phone_folder_kept">Bir programın %2$s içinde oluşturduğu %1$s oraya kaydedilemedi. %3$s içinde.</string>
+    <string name="phone_folder_limit_title">Telefon klasörleri kullanılamıyor</string>
+    <string name="phone_folder_limit_body">%1$s, Linux\'a bağlanan telefon klasörlerinde dosya açamaz veya kaydedemez. Yalnızca adlarını görür.</string>
     <string name="apps_add_to_steam">Steam\'e ekle</string>
     <string name="apps_remove_from_steam">Steam\'den kaldır</string>
     <string name="apps_steam_pairing_required">DroidDeck Ayarları → Performans → Bellek bölümündeki Kablosuz hata ayıklamayı eşleştirin, ardından Steam\'i yeniden başlatın.</string>
@@ -5230,6 +5237,7 @@
     <string name="storage_access_turn_off">Android\'de kapat</string>
     <string name="storage_access_needs_all">Tüm dosyalara erişim gerekir</string>
     <string name="storage_access_needs_all_hint">Android, DroidDeck\'e tüm dosyalara erişim vermedi.</string>
+    <string name="storage_access_folders_proot_hint">PRoot ile seçilen klasörler yalnızca tüm dosyalara erişim açıkken açılır.</string>
     <string name="storage_access_allow">Android\'de izin ver</string>
     <string name="storage_access_android">Android\'in tüm dosyalara erişimi</string>
     <string name="storage_access_android_on">Açık</string>

@@ -5246,6 +5246,13 @@
     <string name="npu_reset_title">Zresetować skalowanie gry %1$s?</string>
     <string name="npu_reset_body">Skalowanie dla tej gry zostanie wyłączone.</string>
     <string name="npu_recheck">Sprawdź NPU ponownie</string>
+    <string name="phone_folder_channel">Wybrane foldery</string>
+    <string name="phone_folder_saved_as_title">Plik zapisano pod inną nazwą</string>
+    <string name="phone_folder_saved_as">%1$s, utworzony przez program w %2$s, zapisano jako %3$s, bo ta nazwa była zajęta.</string>
+    <string name="phone_folder_kept_title">Plik zachowano w Linuksie</string>
+    <string name="phone_folder_kept">%1$s, utworzonego przez program w %2$s, nie udało się tam zapisać. Jest w %3$s.</string>
+    <string name="phone_folder_limit_title">Foldery telefonu niedostępne</string>
+    <string name="phone_folder_limit_body">%1$s nie może otwierać ani zapisywać plików w folderach telefonu zamontowanych w Linuksie. Widzi tylko ich nazwy.</string>
     <string name="apps_add_to_steam">Dodaj do Steam</string>
     <string name="apps_remove_from_steam">Usuń ze Steam</string>
     <string name="apps_steam_pairing_required">Sparuj debugowanie przez Wi-Fi w ustawieniach DroidDeck → Wydajność → Pamięć, a następnie uruchom ponownie Steam.</string>
@@ -5316,6 +5323,7 @@
     <string name="storage_access_turn_off">Wyłącz w Androidzie</string>
     <string name="storage_access_needs_all">Wymaga dostępu do wszystkich plików</string>
     <string name="storage_access_needs_all_hint">Android nie dał DroidDeck dostępu do wszystkich plików.</string>
+    <string name="storage_access_folders_proot_hint">W PRoot wybrane foldery otwierają się tylko przy włączonym dostępie do wszystkich plików.</string>
     <string name="storage_access_allow">Zezwól w Androidzie</string>
     <string name="storage_access_android">Dostęp Androida do wszystkich plików</string>
     <string name="storage_access_android_on">Włączony</string>

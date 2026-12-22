@@ -5246,6 +5246,13 @@
     <string name="npu_reset_title">Resetovat škálování %1$s?</string>
     <string name="npu_reset_body">Škálování pro tuto hru bude vypnuto.</string>
     <string name="npu_recheck">Znovu zkontrolovat NPU</string>
+    <string name="phone_folder_channel">Vybrané složky</string>
+    <string name="phone_folder_saved_as_title">Soubor uložen pod jiným názvem</string>
+    <string name="phone_folder_saved_as">%1$s, který vytvořil program v %2$s, byl uložen jako %3$s, protože ten název už existoval.</string>
+    <string name="phone_folder_kept_title">Soubor ponechán v Linuxu</string>
+    <string name="phone_folder_kept">%1$s, který vytvořil program v %2$s, tam nešlo uložit. Je v %3$s.</string>
+    <string name="phone_folder_limit_title">Složky telefonu nejsou dostupné</string>
+    <string name="phone_folder_limit_body">%1$s nemůže otevírat ani ukládat soubory ve složkách telefonu připojených v Linuxu. Vidí jen jejich názvy.</string>
     <string name="apps_add_to_steam">Přidat do Steamu</string>
     <string name="apps_remove_from_steam">Odebrat ze Steamu</string>
     <string name="apps_steam_pairing_required">Spárujte bezdrátové ladění v Nastavení DroidDeck → Výkon → Paměť a poté restartujte Steam.</string>
@@ -5316,6 +5323,7 @@
     <string name="storage_access_turn_off">Vypnout v Androidu</string>
     <string name="storage_access_needs_all">Vyžaduje přístup ke všem souborům</string>
     <string name="storage_access_needs_all_hint">Android nedal DroidDecku přístup ke všem souborům.</string>
+    <string name="storage_access_folders_proot_hint">S PRootem se vybrané složky otevřou jen při zapnutém přístupu ke všem souborům.</string>
     <string name="storage_access_allow">Povolit v Androidu</string>
     <string name="storage_access_android">Přístup ke všem souborům v Androidu</string>
     <string name="storage_access_android_on">Zapnuto</string>

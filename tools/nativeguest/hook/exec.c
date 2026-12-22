@@ -118,6 +118,33 @@ static const char *select_exec_target(const char *target, char *resolved, size_t
 static char g_hook_library[PATH_MAX];
 static int g_hook_library_known = 0;
 
+// Whether the ELF `elf`, as it is about to be started, runs without the hook: a static program, a dynamic
+// one for 32-bit ARM, whose ld.so cannot load the hook, or a Go one without the code that uses the phone
+// folders itself (go_programs.c), which its copy has when one could be made
+static int runs_without_hook(const char *elf, int is_dynamic, unsigned e_machine) {
+    if (is_dynamic && e_machine == EM_ARM) return 1;
+    if (is_dynamic && e_machine != EM_AARCH64) return 0;
+    int fd = open(elf, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    struct ddnatv_phdr ph[64];
+    uint16_t machine = 0;
+    int n = read_elf_phdrs(fd, &machine, ph, 64);
+    int go = n >= 0 && machine == EM_AARCH64 && elf_is_go(fd, ph, n);
+    int served = 0;
+#ifdef DDNATV_HAVE_GOSYS
+    served = go && !go_disabled() && go_code_in_file(fd, ph, n);
+#endif
+    close(fd);
+    return go ? !served : !is_dynamic;
+}
+
+static int in_exec_rehearsal(void);
+
+// Tells the app when `run`, started for the program `name`, cannot use the phone folders
+static void report_unhooked(const char *name, const char *run, int is_dynamic, unsigned e_machine) {
+    if (!in_exec_rehearsal() && phone_active() && runs_without_hook(run, is_dynamic, e_machine)) phone_unhooked(name);
+}
+
 static const char *ddnatv_hook_library(char *buf, size_t bufsz) {
     static const char usr_lib[] = "/usr/lib/libddnatv-hook.so";
     static const char lib[] = "/lib/libddnatv-hook.so";
@@ -465,6 +492,7 @@ static int ddnatv_execve(const char *filename, char *const argv[], char *const e
         // ones, but it makes its own system calls: it gets the code of the static Go programs (#42)
         char copy_buf[PATH_MAX];
         const char *run_elf = probe.is_dynamic ? prepare_static_program_ex(elf_target, 1, copy_buf, sizeof(copy_buf), &starting) : elf_target;
+        if (probe.is_elf && probe.is_dynamic) report_unhooked(filename, run_elf, 1, probe.e_machine);
 
         // 1. Transparently route dynamically linked glibc ELF binaries through ld.so
         // Note: Statically linked binaries (PT_INTERP absent, e.g. Meta Muse Code) must execute directly!
@@ -576,6 +604,7 @@ static int ddnatv_execve(const char *filename, char *const argv[], char *const e
 
     char static_copy[PATH_MAX];
     const char *run = static_elf ? prepare_static_program(static_elf, static_copy, sizeof(static_copy), &starting) : NULL;
+    if (run && !is_ld_linux(static_elf)) report_unhooked(filename, run, 0, 0);
     char **ddnatv_env = prepare_ddnatv_env(envp, target, NULL);
     if (!ddnatv_env) {
         errno = ENOMEM;
@@ -1223,6 +1252,7 @@ static int ddnatv_posix_spawn(pid_t *pid, const char *path,
         probe.runpath_is_rpath = 0;
     }
 
+    const char *asked = caller_path ? caller_path : target;
     char ld_so[PATH_MAX];
     ld_so[0] = '\0';
     int has_ld_so = probe.is_dynamic ? find_dynamic_linker_for_machine(g_ddnatv_root, probe.e_machine, ld_so, sizeof(ld_so)) : 0;
@@ -1242,6 +1272,7 @@ static int ddnatv_posix_spawn(pid_t *pid, const char *path,
     if (via_ld_so) {
         char copy_buf[PATH_MAX];
         const char *run_elf = prepare_static_program_ex(elf_target, 1, copy_buf, sizeof(copy_buf), &starting); // a Go program built for Android (#42)
+        report_unhooked(asked, run_elf, 1, probe.e_machine);
 
         char hook_buf[PATH_MAX];
         const char *hook_so = ddnatv_hook_library(hook_buf, sizeof(hook_buf));
@@ -1262,6 +1293,7 @@ static int ddnatv_posix_spawn(pid_t *pid, const char *path,
         char static_copy[PATH_MAX];
         const char *run = in_root && probe.is_elf && !probe.is_dynamic ? prepare_static_program(elf_target, static_copy, sizeof(static_copy), &starting) : elf_target;
         const char *spawn_path = run != elf_target ? run : target;
+        if (in_root && probe.is_elf && !is_ld_linux(elf_target)) report_unhooked(asked, run, probe.is_dynamic, probe.e_machine);
         char **spawn_argv = (char **)argv;
         int err = 0;
         struct ldso_direct direct;

@@ -5133,6 +5133,13 @@
     <string name="npu_reset_title">Tetapkan semula peningkatan skala %1$s?</string>
     <string name="npu_reset_body">Peningkatan skala untuk permainan ini akan dimatikan.</string>
     <string name="npu_recheck">Semak NPU sekali lagi</string>
+    <string name="phone_folder_channel">Folder pilihan</string>
+    <string name="phone_folder_saved_as_title">Fail disimpan dengan nama lain</string>
+    <string name="phone_folder_saved_as">%1$s, yang dibuat oleh program dalam %2$s, disimpan sebagai %3$s kerana nama itu sudah digunakan.</string>
+    <string name="phone_folder_kept_title">Fail disimpan dalam Linux</string>
+    <string name="phone_folder_kept">%1$s, yang dibuat oleh program dalam %2$s, tidak dapat disimpan di sana. Ia berada dalam %3$s.</string>
+    <string name="phone_folder_limit_title">Folder telefon tidak tersedia</string>
+    <string name="phone_folder_limit_body">%1$s tidak dapat membuka atau menyimpan fail dalam folder telefon yang dipasang dalam Linux. Ia hanya melihat namanya.</string>
     <string name="apps_add_to_steam">Tambah ke Steam</string>
     <string name="apps_remove_from_steam">Buang daripada Steam</string>
     <string name="apps_steam_pairing_required">Pasangkan Debugging Wayarles dalam Tetapan DroidDeck → Prestasi → Memori, kemudian mulakan semula Steam.</string>
@@ -5199,6 +5206,7 @@
     <string name="storage_access_turn_off">Matikan dalam Android</string>
     <string name="storage_access_needs_all">Memerlukan akses semua fail</string>
     <string name="storage_access_needs_all_hint">Android belum memberi DroidDeck akses kepada semua fail.</string>
+    <string name="storage_access_folders_proot_hint">Dengan PRoot, folder yang dipilih hanya boleh dibuka semasa akses semua fail dihidupkan.</string>
     <string name="storage_access_allow">Benarkan dalam Android</string>
     <string name="storage_access_android">Akses semua fail Android</string>
     <string name="storage_access_android_on">Hidup</string>

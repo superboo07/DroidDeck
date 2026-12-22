@@ -5205,6 +5205,13 @@
     <string name="npu_reset_title">Resetezi scalarea pentru %1$s?</string>
     <string name="npu_reset_body">Scalarea pentru acest joc va fi oprită.</string>
     <string name="npu_recheck">Verifică din nou NPU</string>
+    <string name="phone_folder_channel">Foldere alese</string>
+    <string name="phone_folder_saved_as_title">Fișier salvat cu alt nume</string>
+    <string name="phone_folder_saved_as">%1$s, creat de un program în %2$s, a fost salvat ca %3$s pentru că numele era ocupat.</string>
+    <string name="phone_folder_kept_title">Fișier păstrat în Linux</string>
+    <string name="phone_folder_kept">%1$s, creat de un program în %2$s, nu a putut fi salvat acolo. Se află în %3$s.</string>
+    <string name="phone_folder_limit_title">Folderele telefonului nu sunt disponibile</string>
+    <string name="phone_folder_limit_body">%1$s nu poate deschide sau salva fișiere în folderele telefonului montate în Linux. Vede doar numele lor.</string>
     <string name="apps_add_to_steam">Adaugă în Steam</string>
     <string name="apps_remove_from_steam">Elimină din Steam</string>
     <string name="apps_steam_pairing_required">Perechează depanarea fără fir în Setări DroidDeck → Performanță → Memorie, apoi repornește Steam.</string>
@@ -5273,6 +5280,7 @@
     <string name="storage_access_turn_off">Dezactivează în Android</string>
     <string name="storage_access_needs_all">Necesită acces la toate fișierele</string>
     <string name="storage_access_needs_all_hint">Android nu i-a dat lui DroidDeck acces la toate fișierele.</string>
+    <string name="storage_access_folders_proot_hint">Cu PRoot, folderele alese se deschid doar cât timp accesul la toate fișierele este activat.</string>
     <string name="storage_access_allow">Permite în Android</string>
     <string name="storage_access_android">Accesul Android la toate fișierele</string>
     <string name="storage_access_android_on">Activat</string>

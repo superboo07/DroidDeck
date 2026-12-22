@@ -5164,6 +5164,13 @@
     <string name="npu_reset_title">Palautetaanko %1$s:n skaalain?</string>
     <string name="npu_reset_body">Tämän pelin skaalain kytketään pois päältä.</string>
     <string name="npu_recheck">Tarkista NPU uudelleen</string>
+    <string name="phone_folder_channel">Valitut kansiot</string>
+    <string name="phone_folder_saved_as_title">Tiedosto tallennettiin toisella nimellä</string>
+    <string name="phone_folder_saved_as">Ohjelman kansioon %2$s tekemä %1$s tallennettiin nimellä %3$s, koska nimi oli varattu.</string>
+    <string name="phone_folder_kept_title">Tiedosto säilytettiin Linuxissa</string>
+    <string name="phone_folder_kept">Ohjelman kansioon %2$s tekemää tiedostoa %1$s ei voitu tallentaa sinne. Se on kohteessa %3$s.</string>
+    <string name="phone_folder_limit_title">Puhelimen kansiot eivät ole käytettävissä</string>
+    <string name="phone_folder_limit_body">%1$s ei voi avata tai tallentaa tiedostoja Linuxiin liitetyissä puhelimen kansioissa. Se näkee vain niiden nimet.</string>
     <string name="apps_add_to_steam">Lisää Steamiin</string>
     <string name="apps_remove_from_steam">Poista Steamista</string>
     <string name="apps_steam_pairing_required">Pariuta langaton virheenkorjaus DroidDeck-asetuksissa → Suorituskyky → Muisti ja käynnistä Steam uudelleen.</string>
@@ -5230,6 +5237,7 @@
     <string name="storage_access_turn_off">Poista käytöstä Androidissa</string>
     <string name="storage_access_needs_all">Vaatii kaikkien tiedostojen käyttöoikeuden</string>
     <string name="storage_access_needs_all_hint">Android ei ole antanut DroidDeckille kaikkien tiedostojen käyttöoikeutta.</string>
+    <string name="storage_access_folders_proot_hint">PRootilla valitut kansiot avautuvat vain, kun kaikkien tiedostojen käyttöoikeus on päällä.</string>
     <string name="storage_access_allow">Salli Androidissa</string>
     <string name="storage_access_android">Androidin kaikkien tiedostojen käyttöoikeus</string>
     <string name="storage_access_android_on">Päällä</string>

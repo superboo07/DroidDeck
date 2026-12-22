@@ -5164,6 +5164,13 @@
     <string name="npu_reset_title">Visszaállítja a %1$s felskálázóját?</string>
     <string name="npu_reset_body">A játék felskálázója ki lesz kapcsolva.</string>
     <string name="npu_recheck">NPU újraellenőrzése</string>
+    <string name="phone_folder_channel">Kiválasztott mappák</string>
+    <string name="phone_folder_saved_as_title">A fájl más néven lett mentve</string>
+    <string name="phone_folder_saved_as">A(z) %1$s, amelyet egy program a(z) %2$s mappában hozott létre, %3$s néven lett mentve, mert a név foglalt volt.</string>
+    <string name="phone_folder_kept_title">A fájl a Linuxban maradt</string>
+    <string name="phone_folder_kept">A(z) %1$s, amelyet egy program a(z) %2$s mappában hozott létre, nem menthető oda. Itt található: %3$s.</string>
+    <string name="phone_folder_limit_title">A telefon mappái nem érhetők el</string>
+    <string name="phone_folder_limit_body">A(z) %1$s nem tud fájlokat megnyitni vagy menteni a Linuxba csatolt telefonmappákban. Csak a neveiket látja.</string>
     <string name="apps_add_to_steam">Hozzáadás a Steamhez</string>
     <string name="apps_remove_from_steam">Eltávolítás a Steamről</string>
     <string name="apps_steam_pairing_required">Párosítsa a Vezeték nélküli hibakeresést a DroidDeck beállításaiban → Teljesítmény → Memória oldalon, majd indítsa újra a Steamet.</string>
@@ -5230,6 +5237,7 @@
     <string name="storage_access_turn_off">Kikapcsolás az Androidban</string>
     <string name="storage_access_needs_all">Az összes fájlhoz való hozzáférés szükséges</string>
     <string name="storage_access_needs_all_hint">Az Android nem adott a DroidDecknek hozzáférést az összes fájlhoz.</string>
+    <string name="storage_access_folders_proot_hint">PRoottal a kiválasztott mappák csak akkor nyílnak meg, ha az összes fájlhoz való hozzáférés be van kapcsolva.</string>
     <string name="storage_access_allow">Engedélyezés az Androidban</string>
     <string name="storage_access_android">Az Android hozzáférése az összes fájlhoz</string>
     <string name="storage_access_android_on">Be</string>

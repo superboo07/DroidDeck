@@ -5164,6 +5164,13 @@
     <string name="npu_reset_title">%1$s का अपस्केलर रीसेट करें?</string>
     <string name="npu_reset_body">इस गेम के लिए अपस्केलर बंद कर दिया जाएगा।</string>
     <string name="npu_recheck">NPU फिर से जांचें</string>
+    <string name="phone_folder_channel">चुने गए फ़ोल्डर</string>
+    <string name="phone_folder_saved_as_title">फ़ाइल दूसरे नाम से सहेजी गई</string>
+    <string name="phone_folder_saved_as">%2$s में किसी प्रोग्राम द्वारा बनाई गई %1$s को %3$s नाम से सहेजा गया, क्योंकि वह नाम पहले से था।</string>
+    <string name="phone_folder_kept_title">फ़ाइल Linux में रखी गई</string>
+    <string name="phone_folder_kept">%2$s में किसी प्रोग्राम द्वारा बनाई गई %1$s वहाँ सहेजी नहीं जा सकी। वह %3$s में है।</string>
+    <string name="phone_folder_limit_title">फ़ोन फ़ोल्डर उपलब्ध नहीं हैं</string>
+    <string name="phone_folder_limit_body">%1$s Linux में माउंट किए गए फ़ोन फ़ोल्डरों में फ़ाइलें खोल या सहेज नहीं सकता। उसे केवल उनके नाम दिखते हैं।</string>
     <string name="apps_add_to_steam">Steam में जोड़ें</string>
     <string name="apps_remove_from_steam">Steam से हटाएँ</string>
     <string name="apps_steam_pairing_required">DroidDeck सेटिंग → परफ़ॉर्मेंस → मेमोरी में वायरलेस डीबगिंग को पेयर करें, फिर Steam को रीस्टार्ट करें।</string>
@@ -5230,6 +5237,7 @@
     <string name="storage_access_turn_off">Android में बंद करें</string>
     <string name="storage_access_needs_all">सभी फ़ाइलों का ऐक्सेस ज़रूरी है</string>
     <string name="storage_access_needs_all_hint">Android ने DroidDeck को सभी फ़ाइलों का ऐक्सेस नहीं दिया है.</string>
+    <string name="storage_access_folders_proot_hint">PRoot के साथ, चुने हुए फ़ोल्डर तभी खुलते हैं जब सभी फ़ाइलों का ऐक्सेस चालू हो.</string>
     <string name="storage_access_allow">Android में अनुमति दें</string>
     <string name="storage_access_android">Android का सभी फ़ाइलों का ऐक्सेस</string>
     <string name="storage_access_android_on">चालू</string>

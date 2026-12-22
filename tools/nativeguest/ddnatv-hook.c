@@ -72,6 +72,7 @@
 #include "hook/syscalls.c"
 #include "hook/paths.c"
 #include "hook/procpids.c"
+#include "hook/phonefolders.c"
 #include "hook/lend.c"
 #include "hook/owners.c"
 #include "hook/hardlinks.c"

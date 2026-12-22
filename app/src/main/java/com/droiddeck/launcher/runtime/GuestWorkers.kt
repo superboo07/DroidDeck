@@ -511,6 +511,8 @@ object GuestWorkers {
         val session = NativeGuest.sessionEnvironment(root, emptyList(), "/usr/bin/bash", lseEmu = env["LSE_EMU"])
         env["LD_PRELOAD"] = (listOfNotNull(session["LD_PRELOAD"]) + current).joinToString(":")
         session["DDNATV_PRELOAD"]?.let { env.putIfAbsent("DDNATV_PRELOAD", it) }
+        val binds = env["DDNATV_BINDS"].orEmpty().split('|').map { it.substringBefore(':') to it.substringAfter(':') }
+        NativeGuest.phoneBridgeFor(binds)?.let { env.putIfAbsent("DDNATV_PHONE_BRIDGE", it) }
     }
 
     // Belt-and-suspenders alongside GuestWorker.exec ignoring signal 36 before execve; placed

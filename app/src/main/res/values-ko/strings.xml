@@ -5133,6 +5133,13 @@
     <string name="npu_reset_title">%1$s의 업스케일러를 초기화하시겠습니까?</string>
     <string name="npu_reset_body">이 게임의 업스케일러가 꺼집니다.</string>
     <string name="npu_recheck">NPU 다시 확인</string>
+    <string name="phone_folder_channel">선택한 폴더</string>
+    <string name="phone_folder_saved_as_title">다른 이름으로 파일을 저장함</string>
+    <string name="phone_folder_saved_as">프로그램이 %2$s에 만든 %1$s을(를) 같은 이름이 있어 %3$s(으)로 저장했습니다.</string>
+    <string name="phone_folder_kept_title">파일을 Linux에 보관함</string>
+    <string name="phone_folder_kept">프로그램이 %2$s에 만든 %1$s을(를) 그곳에 저장할 수 없었습니다. %3$s에 있습니다.</string>
+    <string name="phone_folder_limit_title">휴대전화 폴더를 사용할 수 없음</string>
+    <string name="phone_folder_limit_body">%1$s은(는) Linux에 마운트된 휴대전화 폴더에서 파일을 열거나 저장할 수 없습니다. 이름만 볼 수 있습니다.</string>
     <string name="apps_add_to_steam">Steam에 추가</string>
     <string name="apps_remove_from_steam">Steam에서 제거</string>
     <string name="apps_steam_pairing_required">DroidDeck 설정 → 성능 → 메모리에서 무선 디버깅을 페어링한 다음 Steam을 다시 시작하세요.</string>
@@ -5197,6 +5204,7 @@
     <string name="storage_access_turn_off">Android에서 끄기</string>
     <string name="storage_access_needs_all">모든 파일에 대한 액세스 필요</string>
     <string name="storage_access_needs_all_hint">Android가 DroidDeck에 모든 파일에 대한 액세스를 허용하지 않았습니다.</string>
+    <string name="storage_access_folders_proot_hint">PRoot에서는 모든 파일에 대한 액세스가 켜져 있을 때만 선택한 폴더를 열 수 있습니다.</string>
     <string name="storage_access_allow">Android에서 허용</string>
     <string name="storage_access_android">Android의 모든 파일에 대한 액세스</string>
     <string name="storage_access_android_on">켜짐</string>

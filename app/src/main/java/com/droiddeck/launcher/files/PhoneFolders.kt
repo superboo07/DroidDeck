@@ -15,8 +15,10 @@ object PhoneFolders {
 
     private const val AUTHORITY = "com.android.externalstorage.documents"
 
+    /** As many as the native userland's Go support maps (tools/nativeguest/gosys/gosys.c PH_MAX_MOUNTS). */
     const val MAX_FOLDERS = 20
 
+    /** Keeps a folder's path and its /root/Storage name within gosys.c's PH_GUEST_MAX. */
     private const val MAX_PATH_BYTES = 240
 
     fun list(context: Context): List<Folder> = context.contentResolver.persistedUriPermissions
@@ -48,7 +50,7 @@ object PhoneFolders {
         val volume = id.substringBefore(':')
         val rest = id.substringAfter(':', "").trim('/')
         if (volume.isEmpty() || rest.isEmpty() || rest.split('/').any { it == ".." || it == "." }) return null
-        // '|' separates the session's mounts
+        // '|' separates the session's mounts, and tabs and line ends the bridge's requests
         if (rest.any { it == '|' || it == '\t' || it == '\n' }) return null
         val root = if (volume == "primary") Environment.getExternalStorageDirectory().path else "/storage/$volume"
         return "$root/$rest".takeIf { it.toByteArray().size <= MAX_PATH_BYTES }

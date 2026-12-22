@@ -22,6 +22,39 @@ class GuestWorkersHookTest {
     }
 
     @Test
+    fun aHandoffGetsThePhoneFoldersBackOnlyWithTheirMounts() {
+        val root = root()
+        val bridge = "sock|/data/x/phonefolders|/storage/emulated/0/Documents=k"
+        NativeGuest.phoneBridge = bridge
+        try {
+            val env = linkedMapOf("DDNATV_BINDS" to "/a:/b|/data/x/phonefolders/k:/storage/emulated/0/Documents")
+            GuestWorkers.prepareHandoffEnvironment(env, root, "/usr/bin/bash", listOf("bash"))
+            assertEquals(bridge, env["DDNATV_PHONE_BRIDGE"])
+            val without = linkedMapOf("DDNATV_BINDS" to "/a:/b")
+            GuestWorkers.prepareHandoffEnvironment(without, root, "/usr/bin/bash", listOf("bash"))
+            assertEquals(null, without["DDNATV_PHONE_BRIDGE"])
+        } finally {
+            NativeGuest.phoneBridge = null
+        }
+    }
+
+    @Test
+    fun aSandboxIsToldOnlyOfThePhoneFoldersItHas() {
+        NativeGuest.phoneBridge = "sock|/data/x/phonefolders|/storage/emulated/0/Documents=k|/storage/emulated/0/Pictures=p|/root/Storage/Pictures=p"
+        try {
+            assertEquals("sock|/data/x/phonefolders|/home/pics=p",
+                NativeGuest.phoneBridgeFor(listOf("/a" to "/b", "/data/x/phonefolders/p" to "/home/pics")))
+            assertEquals("sock|/data/x/phonefolders", NativeGuest.phoneBridgeFor(listOf("/data/x/phonefolders/p/deep" to "/deep")))
+            assertEquals(null, NativeGuest.phoneBridgeFor(listOf("/a" to "/b", "/data/x/phonefolders.retired/p" to "/c")))
+            val env = linkedMapOf("DDNATV_BINDS" to "/a:/b|/data/x/phonefolders/p:/home/pics")
+            GuestWorkers.prepareHandoffEnvironment(env, root(), "/usr/bin/bash", listOf("bash"))
+            assertEquals("sock|/data/x/phonefolders|/home/pics=p", env["DDNATV_PHONE_BRIDGE"])
+        } finally {
+            NativeGuest.phoneBridge = null
+        }
+    }
+
+    @Test
     fun aProgramsOwnPreloadStaysAfterTheChain() {
         val root = root()
         val env = linkedMapOf("LD_PRELOAD" to "/opt/own.so")

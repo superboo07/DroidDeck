@@ -525,7 +525,10 @@ static int apply_stat_emulation(struct stat *st, int dirfd, const char *path, in
     apply_emulated_hardlink(st);
     present_owner_as_root(&st->st_uid, &st->st_gid);
     owner_recorded(&kernel, dirfd, path, &st->st_uid, &st->st_gid);
-    return 0;
+    int e = phone_present_written(st, dirfd, path);
+    phone_present_identity(&st->st_dev, &st->st_ino);
+    phone_present_mode(st->st_dev, &st->st_mode, dirfd, path);
+    return e ? phone_fail(e) : 0;
 }
 
 static int real_fstatat(int dirfd, const char *path, struct stat *st, int flags) {
