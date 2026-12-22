@@ -145,6 +145,7 @@ android {
         applicationId "com.droiddeck.launcher"
         minSdkVersion 26
         targetSdkVersion 34
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         versionCode 22
         versionName "0.8.0085"
         // Values that change with every commit are not compile-time constants, so a commit does not
@@ -277,9 +278,11 @@ android {
     }
 }
 
-// No instrumented tests; the unused androidTest variant breaks the VS Code Kotlin import.
+// The instrumented tests run in an emulator (tools/vm_tests.sh). Without -PvmTests the variant is off: it breaks
+// the VS Code Kotlin import.
+def vmTests = project.hasProperty('vmTests')
 androidComponents {
-    beforeVariants(selector().all()) { it.androidTest.enable = false }
+    beforeVariants(selector().all()) { it.androidTest.enable = vmTests && it.buildType == 'debug' }
 }
 
 // Vendor binaries remain in the user's SDK directory; never vendor them into Git.
@@ -466,4 +469,10 @@ dependencies {
     testImplementation 'org.robolectric:robolectric:4.16.1'
     testImplementation 'androidx.compose.ui:ui-test-junit4'
     testRuntimeOnly 'com.github.luben:zstd-jni:1.5.7-4@jar'
+    if (vmTests) {
+        debugImplementation 'androidx.compose.ui:ui-test-manifest'
+        androidTestImplementation 'androidx.test:runner:1.6.2'
+        androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+        androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'
+    }
 }

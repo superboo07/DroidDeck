@@ -1,0 +1,289 @@
+package com.droiddeck.launcher.session
+
+import android.content.Context
+import android.content.Intent
+import android.net.LocalSocket
+import android.net.LocalSocketAddress
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.system.Os
+import android.system.OsConstants
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import com.droiddeck.launcher.files.PhoneFolders
+import com.droiddeck.launcher.runtime.LinuxRuntime
+import com.droiddeck.launcher.shell
+import java.io.File
+import java.io.FileDescriptor
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.regex.Pattern
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The bridge on a folder picked in Android's own picker, asked over its socket as the hook asks it. */
+@RunWith(AndroidJUnit4::class)
+class PhoneFolderBridgeVmTest {
+    private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    private val base get() = File(context.filesDir, "phonefolders")
+    private val recovery get() = File(LinuxRuntime.rootDir(context), "root/Phone folder recovery")
+    private var bridge: PhoneFolderBridge? = null
+    private lateinit var tree: File
+
+    @Before fun setUp() {
+        shell("mkdir -p $PHONE")
+        if (PhoneFolders.paths(context).none { it == PATH }) pick()
+        shell("rm -rf $PHONE; mkdir -p $PHONE")
+        openAll(base)
+        base.deleteRecursively()
+        recovery.deleteRecursively()
+        recovery.parentFile!!.mkdirs()
+        File(context.filesDir, "phonefolders.journal").delete()
+        start()
+    }
+
+    @After fun tearDown() {
+        bridge?.close()
+        openAll(base)
+        base.deleteRecursively()
+        recovery.deleteRecursively()
+    }
+
+    private fun openAll(dir: File) {
+        if (dir.isDirectory) dir.walkTopDown().forEach { if (it.isDirectory) Os.chmod(it.path, 0b111_000_000) }
+    }
+
+    private fun pick() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val device = UiDevice.getInstance(instrumentation)
+        val activity = instrumentation.startActivitySync(
+            Intent(context, ComponentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as ComponentActivity
+        var picked: Uri? = null
+        instrumentation.runOnMainSync {
+            activity.activityResultRegistry.register("tree", ActivityResultContracts.OpenDocumentTree()) { picked = it }
+                .launch(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:$NAME"))
+        }
+        for (label in listOf("use this folder", "allow")) {
+            val button = device.wait(Until.findObject(By.text(Pattern.compile(label, Pattern.CASE_INSENSITIVE)).enabled(true)), 15_000)
+            assertNotNull("no \"$label\" in the picker", button)
+            button.click()
+        }
+        waitFor("the picker's answer") { picked != null }
+        assertTrue(PhoneFolders.add(context, picked!!))
+        activity.finish()
+    }
+
+    private fun start() {
+        bridge?.close()
+        val folder = PhoneFolders.list(context).single { it.path == PATH }
+        val (started, mounts) = PhoneFolderBridge.start(context, listOf(folder)) { true }!!
+        bridge = started
+        tree = mounts.first().shadow
+    }
+
+    private fun ask(vararg fields: String, use: (FileDescriptor) -> Unit = {}): Int = LocalSocket().use { s ->
+        s.connect(LocalSocketAddress(bridge!!.socketName))
+        s.outputStream.write((fields.joinToString("\t") + "\n").toByteArray())
+        val answer = StringBuilder()
+        while (true) {
+            val b = s.inputStream.read()
+            if (b < 0 || b == '\n'.code) break
+            answer.append(b.toChar())
+        }
+        s.ancillaryFileDescriptors?.forEach { fd -> try { use(fd) } finally { Os.close(fd) } }
+        answer.toString().toInt()
+    }
+
+    private fun waitFor(what: String, done: () -> Boolean) {
+        val end = System.currentTimeMillis() + 15_000
+        while (!done()) {
+            assertTrue("$what did not come", System.currentTimeMillis() < end)
+            Thread.sleep(50)
+        }
+    }
+
+    /** Lists the folder until [done]: a listing is not made again for a moment (RELIST_MS). */
+    private fun list(done: () -> Boolean) = waitFor("the listing") { assertEquals(0, ask("LIST", tree.path)); done() }
+
+    private val emptyBlocks by lazy { File.createTempFile("empty", null, context.filesDir).let { f -> Os.stat(f.path).st_blocks.also { f.delete() } } }
+
+    private fun shadow(name: String) = File(tree, name)
+    private fun inode(name: String) = Os.lstat(shadow(name).path).st_ino
+    private fun isPlaceholder(name: String) = Os.lstat(shadow(name).path).let { it.st_mode and 0xfff == 0 && it.st_blocks <= emptyBlocks }
+    private fun onPhone() = shell("ls -A $PHONE").lines().filter { it.isNotEmpty() }.toSet()
+
+    /** What a program the hook is not in does at a moment the folder is open. */
+    private fun leave(name: String, make: (File) -> Unit) {
+        Os.chmod(tree.path, 0b111_000_000)
+        shadow(name).delete()
+        make(shadow(name))
+        Os.chmod(tree.path, 0b1_101_000_000)
+    }
+
+    /** phone_shown_ino */
+    private fun shown(inode: Long): Long {
+        val table = ByteBuffer.wrap(File(base.path + ".ids").readBytes()).order(ByteOrder.LITTLE_ENDIAN)
+        var slot = PhoneFolderIds.slotOf(inode)
+        while (true) {
+            val key = table.getLong(slot * 16)
+            if (key == 0L) return inode
+            if (key == inode) return table.getLong(slot * 16 + 8)
+            slot = (slot + 1) % PhoneFolderIds.SLOTS
+        }
+    }
+
+    @Test fun aFileIsReadWrittenAndListed() {
+        shell("printf hello > $PHONE/a.txt; mkdir $PHONE/sub")
+        list { shadow("a.txt").exists() }
+        assertTrue(isPlaceholder("a.txt"))
+        assertEquals(5L, shadow("a.txt").length())
+        var read = ""
+        assertEquals(0, ask("OPEN", shadow("a.txt").path, "0") { fd -> read = ByteArray(5).also { Os.read(fd, it, 0, 5) }.decodeToString() })
+        assertEquals("hello", read)
+        assertEquals(0, ask("OPEN", shadow("sub/new.txt").path, "${OsConstants.O_WRONLY or OsConstants.O_CREAT}") { fd ->
+            Os.write(fd, "made".toByteArray(), 0, 4)
+        })
+        assertEquals("made", shell("cat $PHONE/sub/new.txt"))
+    }
+
+    @Test fun whatAProgramLeftInAnEarlierSessionIsPutOnThePhone() {
+        shell("printf phone > $PHONE/kept.txt")
+        list { shadow("kept.txt").exists() }
+        bridge!!.close()
+        leave("empty.txt") { it.createNewFile() }
+        leave("sparse.bin") { f -> java.io.RandomAccessFile(f, "rw").use { it.setLength(100_000) } }
+        leave("data.txt") { it.writeText("data") }
+        assertEquals(emptyBlocks, Os.lstat(shadow("sparse.bin").path).st_blocks)
+        start()
+        waitFor("the files on the phone") { onPhone().containsAll(setOf("empty.txt", "sparse.bin", "data.txt", "kept.txt")) }
+        waitFor("the sparse file whole") { shell("stat -c %s $PHONE/sparse.bin") == "100000" }
+        waitFor("the data") { shell("cat $PHONE/data.txt") == "data" }
+        assertEquals("phone", shell("cat $PHONE/kept.txt"))
+        assertEquals(4, onPhone().size)
+    }
+
+    @Test fun aRenameReplacesTheFile() {
+        shell("printf new > $PHONE/a.txt; printf older > $PHONE/b.txt")
+        list { shadow("a.txt").exists() && shadow("b.txt").exists() }
+        assertEquals(0, ask("RENAME", shadow("a.txt").path, shadow("b.txt").path))
+        assertEquals(setOf("b.txt"), onPhone())
+        assertEquals("new", shell("cat $PHONE/b.txt"))
+        assertEquals(3L, shadow("b.txt").length())
+        assertFalse(shadow("a.txt").exists())
+        assertEquals("", File(context.filesDir, "phonefolders.journal").readText())
+    }
+
+    @Test fun aRenameOverWhatCannotBeMovedAwayKeepsItUntilItCan() {
+        shell("printf new > $PHONE/a.txt; printf older > $PHONE/b.txt")
+        list { shadow("a.txt").exists() && shadow("b.txt").exists() }
+        leave("b.txt") { it.writeText("a program's") }
+        recovery.writeText("in the way")
+        assertEquals(0, ask("RENAME", shadow("a.txt").path, shadow("b.txt").path))
+        assertEquals("a program's", shadow("b.txt").readText())
+        assertEquals("new", shell("cat $PHONE/b.txt"))
+        recovery.delete()
+        assertEquals(0, ask("LIST", tree.path))
+        waitFor("the document's placeholder, now ${tree.list()!!.map { it to Os.lstat(shadow(it).path) }}") { shadow("b.txt").exists() && isPlaceholder("b.txt") }
+        assertEquals(3L, shadow("b.txt").length())
+        assertEquals("a program's", recovery.walkTopDown().single { it.isFile }.readText())
+    }
+
+    @Test fun aFileKeepsItsNumberWhenItsPlaceholderIsReplaced() {
+        shell("i=0; while [ \$i -lt 300 ]; do printf x > $PHONE/f\$i; i=\$((i+1)); done")
+        list { tree.list()!!.size == 300 }
+        val before = (0 until 300).associate { "f$it" to inode("f$it") }
+        shell("for f in $PHONE/f*; do printf yy >> \$f; done")
+        var replaced = 0
+        for ((name, first) in before) {
+            assertEquals(0, ask("REFRESH", shadow(name).path))
+            assertEquals(3L, shadow(name).length())
+            if (inode(name) != first) replaced++
+            assertEquals(name, first, shown(inode(name)))
+        }
+        assertTrue("$replaced replaced", replaced >= 300 - 256)
+        // one that was replaced stays
+        val after = before.keys.associateWith { inode(it) }.filter { (name, now) -> now != before[name] }
+        shell("for f in $PHONE/f*; do printf z >> \$f; done")
+        for ((name, now) in after) {
+            assertEquals(0, ask("REFRESH", shadow(name).path))
+            assertEquals(4L, shadow(name).length())
+            assertEquals(now, inode(name))
+        }
+    }
+
+    @Test fun aFileKeepsItsNumberWhenItIsFirstWrittenInASession() {
+        shell("printf older > $PHONE/save.dat")
+        list { shadow("save.dat").exists() }
+        start()
+        val before = inode("save.dat")
+        assertEquals(0, ask("OPEN", shadow("save.dat").path, "${OsConstants.O_WRONLY or OsConstants.O_TRUNC}") { fd ->
+            assertEquals(before, shown(inode("save.dat")))
+            Os.write(fd, "newer save".toByteArray(), 0, 10)
+        })
+        assertEquals(0, ask("REFRESH", shadow("save.dat").path))
+        assertEquals(before, shown(inode("save.dat")))
+        assertEquals(10L, shadow("save.dat").length())
+        assertEquals("newer save", shell("cat $PHONE/save.dat"))
+    }
+
+    @Test fun nothingIsTouchedWhenPlaceholdersCannotBeTold() {
+        bridge!!.close()
+        leave("data.txt") { it.writeText("data"); Os.chmod(it.path, 0) }
+        val probe = File(context.filesDir, "phonefolders.probe")
+        File(probe, "in the way").mkdirs()
+        try {
+            assertNull(PhoneFolderBridge.start(context, PhoneFolders.list(context)) { true })
+        } finally {
+            probe.deleteRecursively()
+        }
+        assertEquals(4L, shadow("data.txt").length())
+        start()
+        // it cannot be read as the program left it, so it is kept rather than put on the phone
+        val kept = File(recovery, "$NAME/data.txt")
+        waitFor("the file kept") { kept.exists() }
+        Os.chmod(kept.path, 0b110_000_000)
+        assertEquals("data", kept.readText())
+    }
+
+    private fun interrupted(placed: Boolean) {
+        bridge!!.close()
+        val staged = ".dd-rename-1"
+        shell("printf original > $PHONE/$staged; printf another > $PHONE/save.dat")
+        val key = tree.name
+        fun line(kind: String) = listOf(key, kind, staged, "", "", "save.dat", "save.dat").joinToString("\t") + "\n"
+        File(context.filesDir, "phonefolders.journal").writeText(line("REPLACED") + if (placed) line("PLACED") else "")
+        start()
+        waitFor("the staged file's end") { staged !in onPhone() }
+    }
+
+    @Test fun aRenameThatWasCutShortKeepsBothFiles() {
+        interrupted(placed = false)
+        assertEquals("another", shell("cat $PHONE/save.dat"))
+        assertEquals(2, onPhone().size)
+        assertTrue(onPhone().any { it != "save.dat" && shell("cat '$PHONE/$it'") == "original" })
+    }
+
+    @Test fun aRenameCutShortAfterItWasDoneRemovesTheReplacedFile() {
+        interrupted(placed = true)
+        assertEquals(setOf("save.dat"), onPhone())
+        assertEquals("another", shell("cat $PHONE/save.dat"))
+    }
+
+    private companion object {
+        const val NAME = "DroidDeckTest"
+        const val PATH = "/storage/emulated/0/$NAME"
+        const val PHONE = "/sdcard/$NAME"
+    }
+}
