@@ -9,7 +9,7 @@ The storage PR (4634) is split into four branches. Open the PRs in this order:
 - [x] `feat/program-cache`: private program copies and Go patching. Checked and pushed.
 - [x] `feat/phone-storage-setting`: None / Chosen / Everything. Checked and pushed.
 - [x] `feat/hook-root-files`: owners, chmod, mknod. Checked and pushed.
-- [ ] `feat/phone-folder-bridge`: chosen folders without All files access. Pre-PR check, then push.
+- [x] `feat/phone-folder-bridge`: chosen folders without All files access. Checked and pushed.
 - [ ] Open the four PRs, with screenshots of the settings page in the setting's PR.
 
 # What the maintainer asked for
