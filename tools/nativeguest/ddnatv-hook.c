@@ -87,6 +87,7 @@
 #include "hook/privileged.c"
 #include "hook/env.c"
 #include "hook/loader_patch.c"
+#include "hook/loaded_libc.c"
 #include "hook/exec_probe.c"
 #include "hook/static_programs.c"
 #include "hook/go_programs.c"

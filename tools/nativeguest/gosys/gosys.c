@@ -43,7 +43,7 @@ enum {
     NR_SETREUID = 145, NR_SETUID = 146, NR_SETRESUID = 147, NR_GETRESUID = 148, NR_SETRESGID = 149,
     NR_GETRESGID = 150, NR_SETGROUPS = 159, NR_GETUID = 174, NR_GETEUID = 175, NR_GETGID = 176,
     NR_GETEGID = 177, NR_FSTAT = 80, NR_GETDENTS64 = 61, NR_SOCKET = 198, NR_SENDTO = 206, NR_SENDMSG = 211, NR_GETSOCKOPT = 209, NR_RECVMSG = 212, NR_CLOSE = 57,
-    NR_READ = 63, NR_MMAP = 222, NR_FTRUNCATE = 46, NR_FCNTL = 25, NR_FCHMOD = 52, NR_FLOCK = 32, NR_PREAD64 = 67, NR_PWRITE64 = 68, NR_CLOCK_GETTIME = 113, NR_EXECVEAT = 281,
+    NR_READ = 63, NR_WRITE = 64, NR_MMAP = 222, NR_FTRUNCATE = 46, NR_FCNTL = 25, NR_FCHMOD = 52, NR_FLOCK = 32, NR_PREAD64 = 67, NR_PWRITE64 = 68, NR_CLOCK_GETTIME = 113, NR_EXECVEAT = 281,
 };
 
 __attribute__((section(".hdr"), used))
@@ -1762,6 +1762,74 @@ static i64 lent_chmod(const struct gosys_hdr *h, char *text, i64 nr, const i64 *
     return r;
 }
 
+static i64 copy_to(i64 to, i64 from, char *buf, u64 size) {
+    for (;;) {
+        i64 n = sc(NR_READ, from, (i64)buf, (i64)size, 0, 0, 0);
+        if (n == -4 /* EINTR */) continue;
+        if (n <= 0) return n;
+        for (i64 done = 0; done < n;) {
+            i64 w = sc(NR_WRITE, to, (i64)(buf + done), n - done, 0, 0, 0);
+            if (w == -4) continue;
+            if (w <= 0) return w ? w : -5;  // EIO
+            done += w;
+        }
+    }
+}
+
+// Android lets no app make a hard link: the new name gets a copy, as from link() in hook/hardlinks.c. It gets the
+// name once it is whole, and only when nothing has that name. `refused` is the kernel's answer.
+static i64 link_copy(char *slot, const i64 *a, i64 refused) {
+    const char *from = (const char *)a[1], *to = (const char *)a[3];
+    char *tmp = slot + SLOT_ARGV, *buf = slot + SLOT_ENV;
+    u64 sb[16];
+    int follow = (a[4] & 0x400 /* AT_SYMLINK_FOLLOW */) != 0;
+    if (!from || !from[0] || !to) return refused;
+    i64 r = sc(NR_NEWFSTATAT, a[0], (i64)from, (i64)sb, follow ? 0 : 0x100 /* AT_SYMLINK_NOFOLLOW */, 0, 0);
+    if (r < 0) return r;
+    u32 mode = ((u32 *)sb)[4];
+    if ((mode & S_IFMT_) == 0120000 /* S_IFLNK */) {
+        r = sc(NR_READLINKAT, a[0], (i64)from, (i64)buf, 4095, 0, 0);
+        if (r < 0) return r;
+        buf[r] = '\0';
+        return sc(NR_SYMLINKAT, (i64)buf, a[2], (i64)to, 0, 0, 0);
+    }
+    if ((mode & S_IFMT_) == S_IFDIR_) return -E_PERM;
+    if ((mode & S_IFMT_) != S_IFREG_) return refused;
+    u64 folder = slen(to);
+    while (folder && to[folder - 1] != '/') folder--;
+    if (folder > 4096) return -E_NAMETOOLONG;
+    i64 in = sc(NR_OPENAT, a[0], (i64)from, O_CLOEXEC_ | 04000 /* O_NONBLOCK */ | (follow ? 0 : 0100000 /* O_NOFOLLOW */), 0, 0, 0), out = -17;
+    if (in < 0) return in;
+    r = sc(NR_FSTAT, in, (i64)sb, 0, 0, 0, 0);
+    mode = ((u32 *)sb)[4];
+    if (r < 0 || (mode & S_IFMT_) != S_IFREG_) {
+        sc(NR_CLOSE, in, 0, 0, 0, 0, 0);
+        return r < 0 ? r : refused;
+    }
+    mcopy(tmp, to, folder);
+    mcopy(tmp + folder, ".ddlink.", 8);
+    u64 now[2] = { 0, 0 };
+    for (u32 tries = 0; tries < 64 && out == -17 /* EEXIST */; tries++) {
+        sc(NR_CLOCK_GETTIME, 1, (i64)now, 0, 0, 0, 0);
+        u64 tag = now[0] * 1000000000u + now[1];
+        for (int i = 0; i < 16; i++) tmp[folder + 8 + (u64)i] = "0123456789abcdef"[tag >> (60 - 4 * i) & 15];
+        tmp[folder + 24] = '\0';
+        out = sc(NR_OPENAT, a[2], (i64)tmp, O_CLOEXEC_ | 0301 /* O_WRONLY | O_CREAT | O_EXCL */, 0600, 0, 0);
+    }
+    if (out < 0) {
+        sc(NR_CLOSE, in, 0, 0, 0, 0, 0);
+        return out;
+    }
+    r = copy_to(out, in, buf, 8192);
+    if (r == 0) r = sc(NR_FCHMOD, out, mode & 07777, 0, 0, 0, 0);
+    if (r == 0) r = sc(NR_UTIMENSAT, out, 0, (i64)&sb[9], 0, 0, 0);
+    sc(NR_CLOSE, in, 0, 0, 0, 0, 0);
+    sc(NR_CLOSE, out, 0, 0, 0, 0, 0);
+    if (r == 0) r = sc(NR_RENAMEAT2, a[2], (i64)tmp, a[2], (i64)to, 1 /* RENAME_NOREPLACE */, 0);
+    if (r < 0) sc(NR_UNLINKAT, a[2], (i64)tmp, 0, 0, 0, 0);
+    return r;
+}
+
 static i64 with_paths(const struct gosys_hdr *h, slot_t *held, i64 nr, i64 *a, int i1, int i2) {
     char *slot = take_slot(h, held);
 #ifdef GOSYS_STATIC
@@ -1857,6 +1925,7 @@ static i64 with_paths(const struct gosys_hdr *h, slot_t *held, i64 nr, i64 *a, i
         }
     }
     i64 r = nr == NR_FCHMODAT || nr == NR_FCHMODAT2 ? lent_chmod(h, slot + SLOT_ENV, nr, a) : sc(nr, a[0], a[1], a[2], a[3], a[4], a[5]);
+    if (nr == NR_LINKAT && (r == -E_ACCES || r == -E_PERM)) r = link_copy(slot, a, r);
     if (r == 0 && (nr == NR_NEWFSTATAT || nr == NR_STATX) && lent_asks(nr, a)) r = lent_shown(h, slot + SLOT_ENV, nr, a, r);
     if (proc_link && r > 0) r = unmap_prefix(h, (char *)a[2], r, 0);
     if (st && r == 0 && nr == NR_CHDIR) ph_moved(st, in_tree ? via : 0);

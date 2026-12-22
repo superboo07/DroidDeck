@@ -61,6 +61,36 @@ static int loader_patch_termios(unsigned char *d, size_t pos, size_t end) {
     return 0;
 }
 
+static int loader_patch_code(unsigned char *d, size_t pos, size_t end) {
+    int patched = 0;
+    while (pos + 4 <= end) {
+        if (loader_patch_termios(d, pos, end)) {
+            patched++;
+            pos += 4;
+            continue;
+        }
+        uint32_t insn = loader_get32(d, pos);
+        uint32_t replacement = 0;
+        if (insn == LOADER_PATCH_ROBUST) replacement = LOADER_PATCH_NOP;
+        else if (insn == LOADER_PATCH_CLONE3 || insn == LOADER_PATCH_RSEQ) replacement = LOADER_PATCH_ENOSYS;
+        if (replacement) {
+            size_t limit = pos + 4 + LOADER_PATCH_WINDOW * 4;
+            if (limit > end) limit = end;
+            for (size_t next = pos + 4; next < limit; next += 4) {
+                uint32_t following = loader_get32(d, next);
+                if (following == LOADER_PATCH_SVC) {
+                    loader_put32(d, next, replacement);
+                    patched++;
+                    break;
+                }
+                if (following == LOADER_PATCH_ENOSYS || (following & 0x1fu) == 8) break;
+            }
+        }
+        pos += 4;
+    }
+    return patched;
+}
+
 static int loader_patch_image(unsigned char *d, size_t size) {
     if (size < 64 || d[0] != 0x7f || d[1] != 'E' || d[4] != 2 || d[5] != 1) return 0;
     uint16_t machine, phentsize, phnum;
@@ -81,31 +111,7 @@ static int loader_patch_image(unsigned char *d, size_t size) {
         if (offset >= size) continue;
         size_t pos = (size_t)((offset + 3) & ~(uint64_t)3);
         size_t end = (size_t)((filesz < size - offset ? offset + filesz : size) & ~(uint64_t)3);
-        while (pos + 4 <= end) {
-            if (loader_patch_termios(d, pos, end)) {
-                patched++;
-                pos += 4;
-                continue;
-            }
-            uint32_t insn = loader_get32(d, pos);
-            uint32_t replacement = 0;
-            if (insn == LOADER_PATCH_ROBUST) replacement = LOADER_PATCH_NOP;
-            else if (insn == LOADER_PATCH_CLONE3 || insn == LOADER_PATCH_RSEQ) replacement = LOADER_PATCH_ENOSYS;
-            if (replacement) {
-                size_t limit = pos + 4 + LOADER_PATCH_WINDOW * 4;
-                if (limit > end) limit = end;
-                for (size_t next = pos + 4; next < limit; next += 4) {
-                    uint32_t following = loader_get32(d, next);
-                    if (following == LOADER_PATCH_SVC) {
-                        loader_put32(d, next, replacement);
-                        patched++;
-                        break;
-                    }
-                    if (following == LOADER_PATCH_ENOSYS || (following & 0x1fu) == 8) break;
-                }
-            }
-            pos += 4;
-        }
+        patched += loader_patch_code(d, pos, end);
     }
     return patched;
 }

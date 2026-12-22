@@ -225,6 +225,11 @@ int main(int argc, char **argv) {
     // a handler finds the thread by these addresses from its look at `cancelled` to the end of its call
     for (unsigned *i = (unsigned *)cp_begin; i < (unsigned *)cp_end; i++) printf("%x ", *i);
     puts("");
+  } else if (!strcmp(what, "link")) {
+    printf("%d", linkat(AT_FDCWD, "/etc/a", AT_FDCWD, "/etc/new", 0) ? errno : 0);
+    printf(" %d", linkat(AT_FDCWD, "/etc/a", AT_FDCWD, "/etc/new", 0) ? errno : 0);
+    printf(" %d", linkat(AT_FDCWD, "/etc/link", AT_FDCWD, "/etc/link2", 0) ? errno : 0);
+    printf(" %d\n", linkat(AT_FDCWD, "/etc", AT_FDCWD, "/tmp/etc", 0) ? errno : 0);
   } else if (!strcmp(what, "load")) {
     load(argv + 2);
   } else if (!strcmp(what, "socket")) {
@@ -273,6 +278,69 @@ int main(int argc, char **argv) {
 """
 
 
+# Android's answer to a hard link of an app's
+NO_LINKS = r"""
+#include <errno.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
+#include <stddef.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+int main(int argc, char **argv) {
+  struct sock_filter f[] = {
+    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
+    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_linkat, 0, 1),
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EACCES),
+    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+  };
+  struct sock_fprog p = { 4, f };
+  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) || prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &p)) return 99;
+  execvp(argv[1], argv + 1);
+  return 98;
+}
+"""
+
+OWN_LIBC = r"""
+#define _GNU_SOURCE
+#include <link.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+static int look(struct dl_phdr_info *info, size_t size, void *left) {
+  (void)size;
+  if (!strstr(info->dlpi_name, "libc.so.6")) return 0;
+  for (int i = 0; i < info->dlpi_phnum; i++) {
+    const ElfW(Phdr) *ph = &info->dlpi_phdr[i];
+    if (ph->p_type != PT_LOAD || !(ph->p_flags & PF_X)) continue;
+    unsigned *at = (unsigned *)(info->dlpi_addr + ph->p_vaddr), *end = at + ph->p_filesz / 4;
+    for (; at < end; at++) {
+      if (*at != 0xd2800c68 && *at != 0xd2803668 && *at != 0xd28024a8) continue;  // set_robust_list clone3 rseq
+      for (unsigned *p = at + 1; p < end && p < at + 17 && (*p & 0x1f) != 8; p++)
+        if (*p == 0xd4000001) { ++*(int *)left; break; }
+    }
+  }
+  return 0;
+}
+static void *thread(void *arg) { return arg; }
+int main(void) {
+  int left = 0, status = -1;
+  dl_iterate_phdr(look, &left);
+  pid_t pid = fork();
+  if (pid == 0) _exit(7);
+  waitpid(pid, &status, 0);
+  pthread_t t;
+  void *got = NULL;
+  pthread_create(&t, NULL, thread, &left);
+  pthread_join(t, &got);
+  printf("%d %d %d\n", left, WEXITSTATUS(status), got == &left);
+  return 0;
+}
+"""
+
+
 class NativeHookStaticCallsTest(unittest.TestCase):
     """A static program's own system calls see the rootfs, as those of a program that loads the hook."""
 
@@ -291,7 +359,7 @@ class NativeHookStaticCallsTest(unittest.TestCase):
             (cls.root / folder).mkdir(parents=True, exist_ok=True)
         cls.hook = cls.root / "usr/lib/libddnatv-hook.so"
         subprocess.run(["bash", str(HOOK_BUILD), str(cls.hook), cls.cc], check=True, capture_output=True)
-        for name, source, flags in (("launcher", LAUNCHER, []), ("bash", BASH, []), ("dynamic", DYNAMIC, []), ("program", PROGRAM, ["-static", "-pthread"])):
+        for name, source, flags in (("launcher", LAUNCHER, []), ("bash", BASH, []), ("dynamic", DYNAMIC, []), ("own_libc", OWN_LIBC, ["-pthread", "-Wl,--disable-new-dtags,-rpath,$ORIGIN"]), ("program", PROGRAM, ["-static", "-pthread"])):
             (tmp / f"{name}.c").write_text(source)
             built = subprocess.run([cls.cc, "-O1", *flags, "-o", str(tmp / name), str(tmp / f"{name}.c")], capture_output=True, text=True)
             if built.returncode != 0:
@@ -308,6 +376,13 @@ class NativeHookStaticCallsTest(unittest.TestCase):
         cls.loader.parent.mkdir()
         subprocess.run([cls.cc, *DDEXEC_FLAGS, "-o", str(cls.loader), str(DDEXEC)], check=True)
         cls.launcher = tmp / "launcher"
+        cls.own_libc = cls.root / "opt/app/own_libc"
+        cls.own_libc.parent.mkdir(parents=True)
+        shutil.copy2(tmp / "own_libc", cls.own_libc)
+        shutil.copy2(libc, cls.own_libc.with_name("libc.so.6"))
+        (tmp / "no_links.c").write_text(NO_LINKS)
+        cls.no_links = tmp / "no_links"
+        subprocess.run(["cc", "-o", str(cls.no_links), str(tmp / "no_links.c")], check=True)
         cls.program = cls.root / "usr/bin/program"
         shutil.copy2(tmp / "program", cls.program)
 
@@ -317,7 +392,7 @@ class NativeHookStaticCallsTest(unittest.TestCase):
         shutil.rmtree(self.root / "tmp")
         (self.root / "tmp").mkdir()
 
-    def start(self, *args, loader=True):
+    def start(self, *args, loader=True, before=(), program=None):
         env = {k: v for k, v in os.environ.items() if k not in ("LD_PRELOAD", "DDNATV_ROOT", "DDNATV_EXEC")}
         hook_env = {"DDNATV_ROOT": str(self.root), "LD_PRELOAD": str(self.hook)}
         if loader:
@@ -327,7 +402,7 @@ class NativeHookStaticCallsTest(unittest.TestCase):
         else:
             cmd = []
             env.update(hook_env)
-        return subprocess.run(cmd + [str(self.launcher), str(self.program), *args], env=env, capture_output=True, text=True, timeout=100)
+        return subprocess.run([*map(str, before), *cmd, str(self.launcher), str(program or self.program), *args], env=env, capture_output=True, text=True, timeout=100)
 
     def test_paths_are_those_of_the_rootfs(self):
         for loader in (True, False):
@@ -386,6 +461,26 @@ class NativeHookStaticCallsTest(unittest.TestCase):
         self.addCleanup(ld_so.unlink)
         result = self.start("load", "/etc/ld-linux-aarch64.so.1", "--library-path", str(self.root / "usr/lib"), str(self.root / "usr/bin/dynamic"), "x")
         self.assertEqual((result.stdout, result.returncode), ("b 2 x\n", 4), result)
+
+    def test_a_hard_link_android_refuses_is_a_whole_copy(self):
+        etc = self.root / "etc"
+        for name in ("new", "link", "link2"):
+            (etc / name).unlink(missing_ok=True)
+        content = bytes(range(256)) * 200
+        (etc / "a").write_bytes(content)
+        (etc / "a").chmod(0o751)
+        os.utime(etc / "a", (1000, 2000))
+        (etc / "link").symlink_to("b")
+        ran = self.start("link", before=[self.no_links])
+        self.assertEqual("0 17 0 1", ran.stdout.strip(), ran.stderr)
+        self.assertEqual(content, (etc / "new").read_bytes())
+        self.assertEqual((0o751, 2000), ((etc / "new").stat().st_mode & 0o777, (etc / "new").stat().st_mtime))
+        self.assertEqual("b", os.readlink(etc / "link2"))
+        self.assertEqual([], [n for n in os.listdir(etc) if n.startswith(".ddlink")])
+
+    def test_a_c_library_of_the_programs_own_makes_no_blocked_calls(self):
+        ran = self.start(program=self.own_libc)
+        self.assertEqual("0 7 1", ran.stdout.strip(), ran.stderr)
 
     def test_unix_sockets_are_in_the_rootfs(self):
         self.assertEqual(self.start("socket").stdout, "0 0 0\n")
