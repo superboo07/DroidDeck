@@ -3,6 +3,7 @@ package com.droiddeck.launcher.session
 import android.content.ContentResolver
 import android.content.Context
 import android.database.ContentObserver
+import android.database.Cursor
 import android.net.LocalServerSocket
 import android.net.LocalSocket
 import android.net.Uri
@@ -55,7 +56,12 @@ class PhoneFolderBridge private constructor(
     private val listed = ConcurrentHashMap<String, Long>()
     private val resolver: ContentResolver = context.contentResolver
     private val watcher = HandlerThread("phone-folders-watch").apply { start() }
-    private val observers = ArrayList<ContentObserver>()
+    private val watcherHandler = Handler(watcher.looper)
+
+    private class Watch(val cursor: Cursor, val observer: ContentObserver)
+    // guarded by changingAll; the folder listed longest ago comes first
+    private val watches = LinkedHashMap<String, Watch>(16, 0.75f, true)
+    private val changed: MutableSet<String> = ConcurrentHashMap.newKeySet()
     @Volatile private var closed = false
 
     // guarded by lock: what changing() made, and the names its folders had before it
@@ -88,16 +94,6 @@ class PhoneFolderBridge private constructor(
                 runCatching { leftovers(root).forEach { rescue(it) } }.onFailure { Log.w(TAG, "phone folder: could not look for what programs left", it) }
                 runCatching { list(root, "") }
             }
-            val observer = object : ContentObserver(Handler(watcher.looper)) {
-                override fun onChange(selfChange: Boolean, uri: Uri?) {
-                    if (closed) return
-                    listed.keys.filter { it == root.key || it.startsWith(root.key + "/") }.forEach { listed.remove(it) }
-                    // the pool is shut down when the bridge closes, which may come first
-                    runCatching { pool.execute { runCatching { refreshListed(root) } } }
-                }
-            }
-            val children = DocumentsContract.buildChildDocumentsUriUsingTree(root.folder.uri, root.folder.docId)
-            runCatching { resolver.registerContentObserver(children, true, observer) }.onSuccess { observers += observer }
         }
         sizes.scheduleWithFixedDelay({ runCatching { followWritten() } }, 200, 200, java.util.concurrent.TimeUnit.MILLISECONDS)
         Thread({
@@ -114,7 +110,6 @@ class PhoneFolderBridge private constructor(
 
     private fun shut() {
         closed = true
-        observers.forEach { runCatching { resolver.unregisterContentObserver(it) } }
         watcher.quitSafely()
         runCatching { server.close() }
         pool.shutdownNow()
@@ -127,6 +122,7 @@ class PhoneFolderBridge private constructor(
             runCatching { settleRetired(context) }.onFailure { Log.w(TAG, "phone folder: could not look for what was written late", it) }
             written.values.forEach { it.close() }
             written.clear()
+            watches.keys.toList().forEach { unwatch(it) }
         }
         synchronized(keptFds) {
             keptFds.values.forEach { runCatching { Os.close(it) } }
@@ -1023,9 +1019,12 @@ class PhoneFolderBridge private constructor(
         val key = root.key + if (rel.isEmpty()) "" else "/$rel"
         listed[key] = System.currentTimeMillis()
         try {
+            // before the folder is read: what changes from here on is told of
+            runCatching { watch(root, rel, key) }.onFailure { if (!gone(it)) Log.w(TAG, "phone folder: could not watch $rel", it) }
             listNow(root, rel)
         } catch (e: Exception) {
             listed.remove(key)
+            unwatch(key)
             throw e
         }
     }
@@ -1066,14 +1065,42 @@ class PhoneFolderBridge private constructor(
         }
     }
 
-    private fun refreshListed(root: Root) {
-        if (closed) return
-        val stack = ArrayDeque(listOf(""))
-        while (stack.isNotEmpty()) {
-            val rel = stack.removeLast()
-            if (runCatching { list(root, rel) }.isFailure) continue
-            shadowOf(root, rel).listFiles()?.filter { it.isDirectory }?.forEach { stack += if (rel.isEmpty()) it.name else "$rel/${it.name}" }
+    /**
+     * Has the phone tell of changes in folder [rel]. Its provider looks for them only while a cursor on the folder is
+     * open, and tells only that cursor. A folder no longer watched is listed again when a program asks for it.
+     */
+    private fun watch(root: Root, rel: String, key: String) {
+        if (watches[key] != null) return
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(root.folder.uri, docId(root, rel))
+        val cursor = resolver.query(uri, arrayOf(Document.COLUMN_DOCUMENT_ID), null, null, null) ?: return
+        val observer = object : ContentObserver(watcherHandler) {
+            override fun onChange(selfChange: Boolean, uri: Uri?) {
+                listed.remove(key)
+                if (closed || !changed.add(key)) return
+                watcherHandler.postDelayed({ runCatching { pool.execute { listAgain(root, rel, key) } } }, CHANGED_MS)
+            }
         }
+        cursor.registerContentObserver(observer)
+        watches[key] = Watch(cursor, observer)
+        if (watches.size > MAX_WATCHES) unwatch(watches.keys.first())
+    }
+
+    private fun unwatch(key: String) {
+        val watch = watches.remove(key) ?: return
+        runCatching { watch.cursor.unregisterContentObserver(watch.observer) }
+        runCatching { watch.cursor.close() }
+    }
+
+    private fun listAgain(root: Root, rel: String, key: String) {
+        // before it is read: what changes meanwhile has it read once more
+        changed.remove(key)
+        runCatching {
+            changingAll {
+                // the name may be another folder's by now
+                unwatch(key)
+                list(root, rel)
+            }
+        }.onFailure { if (!closed && !gone(it)) Log.w(TAG, "phone folder: could not list $rel again", it) }
     }
 
     private fun open(host: String, flags: Int, out: (ParcelFileDescriptor) -> Unit): Int {
@@ -1403,7 +1430,20 @@ class PhoneFolderBridge private constructor(
     /** Puts document [from] at the free name [to]; null when the provider refused, with [from] back where it was. */
     private fun place(root: Root, from: String, to: String): Uri? {
         val source = docUri(root, from)
-        if (parentOf(from) == parentOf(to)) return renameOnPhone(root, source, nameOf(to))
+        if (parentOf(from) == parentOf(to)) {
+            if (!from.equals(to, ignoreCase = true)) return renameOnPhone(root, source, nameOf(to))
+            // storage that ignores case finds the document itself at its new name, and would give it a third
+            val stagedName = stagingName()
+            val entry = journal(root, "MOVING", stagedName, parentOf(from), parentOf(to), nameOf(from), nameOf(to))
+            try {
+                val staged = renameOnPhone(root, source, stagedName) ?: return null
+                return undoing({ recover("rename back $from") { renameOnPhone(root, staged, nameOf(from)) != null } }) {
+                    renameOnPhone(root, staged, nameOf(to))
+                }
+            } finally {
+                settle(entry)
+            }
+        }
         val fromParent = docUri(root, parentOf(from))
         val toParent = docUri(root, parentOf(to))
         // a move keeps the name, which another entry of the destination folder may have
@@ -1597,6 +1637,8 @@ class PhoneFolderBridge private constructor(
 
         private const val MAX_REQUEST = 3 * 4096 + 64
         private const val RELIST_MS = 1500L
+        private const val CHANGED_MS = 100L
+        private const val MAX_WATCHES = 64
         private const val TEARDOWN_MS = 60_000L
         private const val FOLLOW_TICKS = 25
         private const val DIR_MODE = 0b1_101_000_000
