@@ -182,8 +182,50 @@ class PhoneFolderBridgeVmTest {
         waitFor("the copy") { shell("du -sk $PHONE").substringBefore('\t').trim().toInt() > 20_000 }
         java.io.RandomAccessFile(shadow("big.bin"), "rw").use { it.write("head".toByteArray()) }
         waitFor("the file on the phone") { "big.bin" in onPhone() && !shadow("big.bin").let { it.exists() && !isPlaceholder(it.name) } }
-        assertTrue(onPhone().any { shell("head -c 4 '$PHONE/$it'") == "head" })
+        assertEquals("head", shell("head -c 4 $PHONE/big.bin"))
+        assertEquals(setOf("big.bin"), onPhone())
         assertTrue(!recovery.exists())
+    }
+
+    @Test fun nothingAProgramWritesToAFileIsLostWhenItIsPutOnThePhone() {
+        bridge!!.close()
+        val names = (0 until 100).map { "f$it.bin" }
+        for (name in names) leave(name) { it.writeText("00000000") }
+        start()
+        // each is opened, written and closed again and again, about as long after the last time as its copy takes to
+        // be given its name, until it can no longer be opened
+        val last = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val writers = names.mapIndexed { i, name ->
+            Thread {
+                val random = java.util.Random(i.toLong())
+                var n = 0
+                while (n < 12) {
+                    Thread.sleep(500L + random.nextInt(700))
+                    val value = "%08d".format(++n)
+                    try {
+                        java.io.RandomAccessFile(shadow(name), "rw").use { it.write(value.toByteArray()) }
+                    } catch (e: java.io.FileNotFoundException) {
+                        break
+                    }
+                    last[name] = value
+                }
+            }.apply { start() }
+        }
+        writers.forEach { it.join() }
+        waitFor("the files on the phone") { onPhone() == names.toSet() && names.all { isPlaceholder(it) } }
+        for (name in names) assertEquals(name, last[name] ?: "00000000", shell("cat $PHONE/$name"))
+        bridge!!.close()
+        assertTrue(!recovery.exists())
+    }
+
+    @Test fun aRescueStoppedAfterItsCopyGotItsNameMakesNoSecond() {
+        bridge!!.close()
+        shell("printf whole > $PHONE/save.dat")
+        leave("save.dat") { it.writeText("whole"); Os.chmod(it.path, 1) }
+        start()
+        waitFor("the placeholder") { shadow("save.dat").exists() && isPlaceholder("save.dat") }
+        assertEquals(setOf("save.dat"), onPhone())
+        assertEquals("whole", shell("cat $PHONE/save.dat"))
     }
 
     @Test fun aFolderAProgramLeftIsPutOnThePhoneOnce() {
