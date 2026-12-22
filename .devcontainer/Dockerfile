@@ -88,6 +88,18 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
 	&& apt-get install -y --no-install-recommends golang-go \
 	&& apt-get clean && rm -rf /var/lib/apt/lists/*
 
+# The native hook and preload tests (tools/tests) build ARM programs and run them
+# with qemu-user. Without these they are skipped, which still reads as a pass.
+RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
+	&& apt-get install -y --no-install-recommends \
+		gcc-aarch64-linux-gnu libc6-dev-arm64-cross \
+		gcc-arm-linux-gnueabihf libc6-dev-armhf-cross \
+		qemu-user \
+	&& apt-get clean && rm -rf /var/lib/apt/lists/* \
+	&& for t in aarch64-linux-gnu-gcc arm-linux-gnueabihf-gcc qemu-aarch64 qemu-arm; do \
+		command -v "$t" >/dev/null || { echo "$t missing (tools/tests)" >&2; exit 1; }; \
+	done
+
 # Fail the image build, not the first configure inside it.
 RUN set -e; \
 	java -version 2>&1 | grep -q '"17\.' || { echo "Java 17 missing (README.md Build, CI setup-java)" >&2; exit 1; }; \
