@@ -1696,6 +1696,7 @@ class SessionService : Service() {
             binds.addAll(gpuStats.binds())
         }
         if (controllersOn) components.add(RumbleComponent().also { it.attach(this) })
+        if (SessionState.mode == MODE_DESKTOP) components.add(UinputDesktopComponent().also { it.attach(this) })
         val home = File(LinuxRuntime.rootDir(this), "root")
         val storageDir = File(home, "Storage")
         if (sharedStorage != null) mountPoint("/root/Storage") else clearStorageDir(storageDir)
