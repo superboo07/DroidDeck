@@ -131,8 +131,18 @@ static int owner_record_drop(const char *record) {
     return 0;
 }
 
-// What tells a file without its owner's read right from another that took its inode
-static void owner_file_check(const struct stat *st, char *out, size_t size) {
+// What tells a file without its owner's read right from another that took its inode. A folder's size and
+// time change with what is in it: it is told by when it was made.
+static void owner_file_check(const struct stat *st, int dirfd, const char *path, char *out, size_t size) {
+    if (S_ISDIR(st->st_mode)) {
+        struct statx sx;
+        memset(&sx, 0, sizeof(sx));
+        call_orig_syscall(SYS_statx, (unsigned long)dirfd, (unsigned long)(path ? path : ""), AT_EMPTY_PATH, STATX_BTIME, (unsigned long)&sx, 0);
+        if (sx.stx_mask & STATX_BTIME) {
+            snprintf(out, size, "made %lld.%09u", (long long)sx.stx_btime.tv_sec, (unsigned)sx.stx_btime.tv_nsec);
+            return;
+        }
+    }
     snprintf(out, size, "%lld %lld.%09ld", (long long)st->st_size, (long long)st->st_mtim.tv_sec, (long)st->st_mtim.tv_nsec);
 }
 
@@ -170,7 +180,7 @@ static int owner_recorded(const struct stat *st, int dirfd, const char *path, ui
         found = owner_parse(text, uid, gid);
     } else if (n < 0 && errno == EACCES) {
         char check[64];
-        owner_file_check(st, check, sizeof(check));
+        owner_file_check(st, dirfd, path, check, sizeof(check));
         found = owner_record_path("f", st->st_dev, st->st_ino, record, sizeof(record)) && owner_record_read(record, check, uid, gid);
     }
     errno = saved;
@@ -231,14 +241,13 @@ static int owner_record(const struct stat *st, int dirfd, const char *path, uid_
         if (!keep && errno == ENODATA) {
             errno = 0;
         } else {
-            // storage that keeps no attributes keeps no owners either, as root finds on FAT
-            if (errno == ENOTSUP) errno = EPERM;
-            return -1;
+            // what can have no attribute keeps no owner
+            return errno == ENOTSUP || errno == EPERM || errno == EACCES ? 0 : -1;
         }
     }
     // the records that stand in for the attribute (see above)
     char check[64];
-    owner_file_check(st, check, sizeof(check));
+    owner_file_check(st, dirfd, path, check, sizeof(check));
     if (owner_record_path("f", st->st_dev, st->st_ino, record, sizeof(record)) &&
         (keep ? owner_record_write(record, uid, gid, check) : owner_record_drop(record)) != 0)
         return -1;

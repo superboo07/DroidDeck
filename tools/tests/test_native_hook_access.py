@@ -108,6 +108,28 @@ class NativeHookAccessTest(unittest.TestCase):
         self.assertEqual(result.stdout.split(), ["0", "0:0"], result)
         self.assertNotIn("user.droiddeck.owner", os.listxattr(self.root / "usr/bin/moved"))
 
+    def test_a_chown_follows_a_link_as_stat_does(self):
+        (self.root / "usr/bin/real").write_text("x")
+        (self.root / "usr/bin/absolute").symlink_to("/usr/bin/real")
+        result = self.run_program("do", "c:/usr/bin/absolute:42:43", "s:/usr/bin/real")
+        self.assertEqual(result.stdout.split(), ["0", "42:43"], result)
+
+    def test_a_folder_that_cannot_be_read_keeps_its_owner_as_it_changes(self):
+        home = self.user_files()
+        folder = home / "folder"
+        folder.mkdir()
+        os.chown(folder, 65534, 65534)
+        self.assertEqual(self.run_program("do", "c:/home/folder:42:43", user=True).stdout.split(), ["0"])
+        folder.chmod(0o300)
+        (folder / "new").write_text("x")
+        self.assertEqual(self.run_program("do", "s:/home/folder", user=True).stdout.split(), ["42:43"])
+
+    def test_root_can_give_away_what_keeps_no_owner(self):
+        fifo = self.root / "usr/bin/fifo"
+        os.mkfifo(fifo)
+        result = self.run_program("do", "c:/usr/bin/fifo:42:43", "s:/usr/bin/fifo", "c:/usr/bin/fifo:0:0")
+        self.assertEqual(result.stdout.split(), ["0", "0:0", "0"], result)
+
     def user_files(self):
         if os.getuid() != 0 or not shutil.which("setpriv"):
             self.skipTest("needs root, to run the program as another user")

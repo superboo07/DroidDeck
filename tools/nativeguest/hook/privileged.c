@@ -93,12 +93,14 @@ __attribute__((constructor(102))) static void find_translator_files(void) {
 
 // The file must be there, and an owner the stat() family already shows is no change. In app user
 // mode the kernel decides the rest, as for any user. As root, any other owner is kept beside the file
-// (owners.c): no app may give a file to another user, which needs CAP_CHOWN. Android's storage keeps
-// no owners, and refuses them as FAT does.
+// (owners.c): no app may give a file to another user, which needs CAP_CHOWN. Where none can be kept
+// (Android's storage, FIFOs and sockets) the call succeeds and changes nothing, as package managers and
+// tar need of root.
 static int chown_once(int dirfd, const char *pathname, uid_t owner, gid_t group, int flags, int locked) {
     char buf[PATH_MAX];
     const char *target = pathname;
-    if (pathname && pathname[0] == '/') target = rewrite_path(pathname, buf, sizeof(buf));
+    if (pathname && pathname[0] == '/')
+        target = ((flags & AT_SYMLINK_NOFOLLOW) ? rewrite_path : rewrite_path_follow)(pathname, buf, sizeof(buf));
     if (!target) target = "";
     struct stat st;
     if (call_orig_syscall(SYS_newfstatat, (unsigned long)dirfd, (unsigned long)target, (unsigned long)&st,
@@ -117,10 +119,7 @@ static int chown_once(int dirfd, const char *pathname, uid_t owner, gid_t group,
     if (app_user_mode())
         return (int)call_orig_syscall(SYS_fchownat, (unsigned long)dirfd, (unsigned long)target, owner, group,
                                       (unsigned long)flags, 0);
-    if (target[0] ? phone_target_at(dirfd, target) : phone_target_node(dirfd)) {
-        errno = EPERM;
-        return -1;
-    }
+    if (target[0] ? phone_target_at(dirfd, target) : phone_target_node(dirfd)) return 0;
     // -2: again under the lock, as another may be changing the user or the group that this call leaves
     if (!locked) return -2;
     int keep = want_uid != base_uid || want_gid != base_gid;
