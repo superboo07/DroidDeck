@@ -165,13 +165,13 @@ static const char *ddnatv_hook_library(char *buf, size_t bufsz) {
     return access(buf, F_OK) == 0 ? buf : NULL;
 }
 
-// Rootfs path of a "#!" interpreter; a missing /bin/sh falls back to Android's shell.
 // The rootfs's ld.so without its exec bits (an unusual restore): given them, its mode otherwise kept
 static int ldso_exec_bits(const char *ld_so) {
     struct stat st;
     return stat(ld_so, &st) == 0 && S_ISREG(st.st_mode) && chmod(ld_so, (st.st_mode & 07777) | 0111) == 0;
 }
 
+// Rootfs path of a "#!" interpreter; a missing /bin/sh falls back to Android's shell.
 static const char *shebang_interpreter(const char *interp, char *buf, size_t bufsz) {
     const char *rewritten = rewrite_path(interp, buf, bufsz);
     if (strcmp(interp, "/bin/sh") == 0 && access(rewritten, F_OK) != 0 && access("/system/bin/sh", X_OK) == 0) {
