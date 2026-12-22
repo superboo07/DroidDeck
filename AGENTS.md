@@ -12,6 +12,7 @@
 - Don't edit `README.md` or other user-facing documentation (such as `docs/releases/`) unless the user explicitly asks for that change.
 - Don't use agents.md as a personal diary, the only time it should ever be changed is by the user or when instructed to by the user.
 - Races are unacceptable. Close them; do not narrow or document them.
+- Rare is never an excuse to leave something broken. An issue is an issue: fix it however unlikely it is, and never skip or dismiss a bug or review finding for being rare, minor or far-fetched. If it has no clean fix, tell the user and let them decide.
 
 # Dev container
 
