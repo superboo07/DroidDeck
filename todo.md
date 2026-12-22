@@ -7,8 +7,8 @@ The storage PR (4634) is split into four branches. Open the PRs in this order:
 3. `feat/phone-folder-bridge`, on top of the other three
 
 - [x] `feat/program-cache`: private program copies and Go patching. Checked and pushed.
-- [ ] `feat/phone-storage-setting`: None / Chosen / Everything. Pre-PR check, then push.
-- [ ] `feat/hook-root-files`: owners, chmod, mknod. Pre-PR check and the apt and Flatpak results, then push.
+- [x] `feat/phone-storage-setting`: None / Chosen / Everything. Checked and pushed.
+- [x] `feat/hook-root-files`: owners, chmod, mknod. Checked and pushed.
 - [ ] `feat/phone-folder-bridge`: chosen folders without All files access. Pre-PR check, then push.
 - [ ] Open the four PRs, with screenshots of the settings page in the setting's PR.
 
@@ -17,13 +17,14 @@ The storage PR (4634) is split into four branches. Open the PRs in this order:
 - [x] Rename `foo` to `Foo`: it failed, fixed
 - [x] Add a file from the phone while Linux has the folder open: it did not show up, fixed
 - [x] tar with the hook changes: works, and keeps file owners
-- [ ] apt installs with the hook changes, old and new code compared on Ubuntu 26.04
-- [ ] Flatpak installs with the hook changes, compared the same way
+- [x] apt installs with the hook changes, on Ubuntu 26.04: the same result as the old code. Most packages install; dbus does not with either (no `messagebus` group), so polkitd and libpam-systemd are left unconfigured
+- [ ] Find out whether that dbus failure also happens in DroidDeck's own Ubuntu, or only in the bare test image
+- [x] Flatpak installs with the hook changes: install, repair check and uninstall work, as with the old code
 - [ ] Try the phone folders on a real phone: only emulators so far (Android 14, 10 and 8, 30 tests pass)
 
 # Still open
 
 - [ ] Android 10 and older: a rename can overwrite a file created at that same moment
 - [ ] Check the remaining CodeRabbit findings on 4634's code
-- [ ] Check the CodeRabbit findings on the AppImage PR (4635)
+- [ ] AppImage PR (4635): fix the merge conflict with upstream #4435, and the 13 open CodeRabbit findings that make sense
 - [ ] Have native speakers check the storage setting's translations
