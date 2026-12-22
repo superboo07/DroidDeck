@@ -28,3 +28,10 @@ The storage PR (4634) is split into four branches. Open the PRs in this order:
 - [ ] Check the remaining CodeRabbit findings on 4634's code
 - [ ] AppImage PR (4635): fix the merge conflict with upstream #4435, and the 13 open CodeRabbit findings that make sense
 - [ ] Have native speakers check the storage setting's translations
+
+# AppImages from Steam (4766)
+
+- [ ] Unpack the real files of pkgforge AppImages, not the small image in front of them: fixed and tested in the VM, not committed. Goes into 4766.
+- [ ] Without proot, let programs with no shared libraries see their own path: pkgforge AppImages (scrcpy, Ghostty, Galculator, xterm) stop with "Failed to find 'libddexec.so'". Then check that they find `/tmp` and use Linux's tools, not Android's. Its own PR, after `feat/program-cache`; 4766 can merge before or after it.
+- [x] Start AppImages with proot: ARM and pkgforge AppImages start on an emulated ARM machine, not yet on a phone
+- [ ] Start an x86 AppImage with FEX and the Steam runtime installed
