@@ -174,6 +174,40 @@ class PhoneFolderBridgeVmTest {
         assertEquals(4, onPhone().size)
     }
 
+    @Test fun aFolderAProgramLeftIsPutOnThePhoneOnce() {
+        shell("mkdir $PHONE/there; printf phone > $PHONE/there/kept.txt")
+        list { shadow("there").isDirectory }
+        assertEquals(0, ask("LIST", shadow("there").path))
+        waitFor("the folder's listing") { shadow("there/kept.txt").exists() }
+        bridge!!.close()
+        leave("made") { File(it, "deep").mkdirs(); for (i in 0 until 5) File(it, "f$i").writeText("$i"); File(it, "deep/g").writeText("g") }
+        Os.chmod(shadow("there").path, 0b111_000_000)
+        shadow("there/new.txt").writeText("new")
+        start()
+        waitFor("the files on the phone") { shell("cat $PHONE/made/f* $PHONE/made/deep/g $PHONE/there/new.txt") == "01234gnew" }
+        waitFor("their placeholders") { shadow("made/f4").exists() && isPlaceholder("made/f4") && isPlaceholder("there/new.txt") }
+        assertEquals("kept.txt new.txt", shell("ls $PHONE/there | xargs"))
+        assertEquals("deep f0 f1 f2 f3 f4", shell("ls $PHONE/made | xargs"))
+        assertEquals(setOf("made", "there"), onPhone())
+        assertFalse(recovery.exists())
+    }
+
+    @Test fun filesDeletedOnThePhoneAreNotKeptWithWhatAProgramLeftBesideThem() {
+        shell("mkdir $PHONE/gone; printf old > $PHONE/gone/old.txt")
+        list { shadow("gone").isDirectory }
+        assertEquals(0, ask("LIST", shadow("gone").path))
+        waitFor("the folder's listing") { shadow("gone/old.txt").exists() }
+        bridge!!.close()
+        Os.chmod(shadow("gone").path, 0b111_000_000)
+        shadow("gone/new.txt").writeText("new")
+        shell("rm -r $PHONE/gone")
+        start()
+        waitFor("the file on the phone") { shell("cat $PHONE/gone/new.txt") == "new" }
+        waitFor("the listing") { !shadow("gone/old.txt").exists() && isPlaceholder("gone/new.txt") }
+        assertEquals("new.txt", shell("ls $PHONE/gone"))
+        assertFalse(recovery.exists())
+    }
+
     @Test fun aRenameReplacesTheFile() {
         shell("printf new > $PHONE/a.txt; printf older > $PHONE/b.txt")
         list { shadow("a.txt").exists() && shadow("b.txt").exists() }
