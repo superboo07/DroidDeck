@@ -135,6 +135,15 @@ def variantSuffixes = rootProject.file('tools/release/variants.txt').readLines()
     .collect { def f = it.trim().split(/\s+/); "${f[1]}=${f[2] == '-' ? '' : f[2]}" }
     .join(';')
 
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def ownLabel = variant.buildType == 'debug' && localBuildOptions.getProperty('droiddeck.debugApplicationIdSuffix')
+        if (!ownLabel && (variant.buildType == 'debug' || variant.applicationId.get() != 'com.droiddeck.launcher')) {
+            variant.manifestPlaceholders.put('launcherLabel', 'DroidDeck Test')
+        }
+    }
+}
+
 android {
     namespace 'com.droiddeck.launcher'
     compileSdk 34
@@ -148,6 +157,7 @@ android {
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         versionCode 22
         versionName "0.8.0085"
+        manifestPlaceholders.launcherLabel = '@string/app_name'
         // Values that change with every commit are not compile-time constants, so a commit does not
         // recompile every Kotlin file that reads them.
         buildConfigField "String", "BUILD_LABEL", "String.valueOf(\"${escapedBuildLabel}\")"
